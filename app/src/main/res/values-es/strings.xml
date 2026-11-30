@@ -85,4 +85,8 @@
     <string name="status_unlink_confirm">Toca otra vez para confirmar</string>
     <string name="status_unlink_desc">Borra chats y claves locales</string>
     <string name="status_about">Developed by Cristian Camilo\nCliente no oficial de Signal • AGPLv3</string>
+    <string name="chat_settings_title">Ajustes del chat</string>
+    <string name="chat_settings_notify">Notificaciones</string>
+    <string name="chat_settings_show_sender">Mostrar remitente</string>
+    <string name="chat_settings_show_message">Mostrar mensaje</string>
 </resources>

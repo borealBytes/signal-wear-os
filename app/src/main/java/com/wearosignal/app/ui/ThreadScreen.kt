@@ -78,6 +78,7 @@ private val REACTION_EMOJIS = listOf("❤️", "👍", "👎", "😂", "😮", "
  */
 @Composable
 fun ThreadScreen(
+  peer: String,
   title: String,
   isGroup: Boolean,
   messages: List<MessageRow>,
@@ -112,6 +113,7 @@ fun ThreadScreen(
   var reactingTo by remember { mutableStateOf<MessageRow?>(null) }
   var showEmojiPicker by remember { mutableStateOf(false) }
   var showVoiceRecorder by remember { mutableStateOf(false) }
+  var showChatSettings by remember { mutableStateOf(false) }
   var playingVideoPath by remember { mutableStateOf<String?>(null) }
   var editingQuickReplies by remember { mutableStateOf(false) }
   var localError by remember { mutableStateOf<String?>(null) }
@@ -187,48 +189,101 @@ fun ThreadScreen(
         }
       }
 
-      // Compact 3-button composer bar: 🎤 Voice Note, 😊 Emoji, Aa Text + ⟳ Refresh
+      // Unified Liquid Glass 3-button composer dock: [ 😊 | 🎤 (highlighted blue!) | ⌨️ ] + compact refresh
       item {
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-          verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)
         ) {
-          Button(
-            onClick = { startVoiceRecording() },
-            enabled = !sendingVoice,
-            colors = ButtonDefaults.primaryButtonColors(),
-            modifier = Modifier.size(ButtonDefaults.SmallButtonSize)
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+              .liquidGlassSurface(shape = RoundedCornerShape(30.dp))
+              .padding(horizontal = 8.dp, vertical = 5.dp)
           ) {
-            Text("🎤", style = MaterialTheme.typography.body1)
-          }
-          Button(
-            onClick = { showEmojiPicker = true },
-            colors = ButtonDefaults.primaryButtonColors(),
-            modifier = Modifier.size(ButtonDefaults.SmallButtonSize)
-          ) {
-            Text("😊", style = MaterialTheme.typography.body1)
-          }
-          Button(
-            onClick = onReply,
-            colors = ButtonDefaults.primaryButtonColors(),
-            modifier = Modifier.size(ButtonDefaults.SmallButtonSize)
-          ) {
-            Text("Aa", style = MaterialTheme.typography.button)
-          }
-          Button(
-            onClick = onPoll,
-            enabled = !polling,
-            colors = ButtonDefaults.secondaryButtonColors(),
-            modifier = Modifier.size(ButtonDefaults.SmallButtonSize)
-          ) {
-            if (polling) {
-              CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-            } else {
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier
+                .size(38.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Color(0x26FFFFFF))
+                .clickable { showEmojiPicker = true }
+            ) {
               Icon(
-                painter = painterResource(R.drawable.ic_refresh),
-                contentDescription = stringResource(R.string.conversations_check),
-                modifier = Modifier.size(18.dp)
+                painter = painterResource(R.drawable.ic_emoji),
+                contentDescription = stringResource(R.string.thread_emoji_label),
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+              )
+            }
+            // Exalted blue glowing Microphone button in center
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier
+                .size(46.dp)
+                .liquidBlueGlowCircle()
+                .clickable(enabled = !sendingVoice) { startVoiceRecording() }
+            ) {
+              Icon(
+                painter = painterResource(R.drawable.ic_mic),
+                contentDescription = stringResource(R.string.thread_voice_recording),
+                tint = Color.White,
+                modifier = Modifier.size(22.dp)
+              )
+            }
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier
+                .size(38.dp)
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Color(0x26FFFFFF))
+                .clickable(onClick = onReply)
+            ) {
+              Icon(
+                painter = painterResource(R.drawable.ic_keyboard),
+                contentDescription = stringResource(R.string.thread_reply),
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+              )
+            }
+          }
+
+          Spacer(modifier = Modifier.size(6.dp))
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier
+                .size(34.dp)
+                .liquidGlassSurface(shape = androidx.compose.foundation.shape.CircleShape)
+                .clickable(enabled = !polling, onClick = onPoll)
+            ) {
+              if (polling) {
+                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
+              } else {
+                Icon(
+                  painter = painterResource(R.drawable.ic_refresh),
+                  contentDescription = stringResource(R.string.conversations_check),
+                  tint = GlassColors.TextSecondary,
+                  modifier = Modifier.size(16.dp)
+                )
+              }
+            }
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier
+                .size(34.dp)
+                .liquidGlassSurface(shape = androidx.compose.foundation.shape.CircleShape)
+                .clickable { showChatSettings = true }
+            ) {
+              Icon(
+                painter = painterResource(R.drawable.ic_settings),
+                contentDescription = stringResource(R.string.chat_settings_title),
+                tint = Color.White,
+                modifier = Modifier.size(17.dp)
               )
             }
           }
@@ -288,6 +343,14 @@ fun ThreadScreen(
       )
     }
 
+    if (showChatSettings) {
+      ChatSettingsOverlay(
+        peer = peer,
+        chatTitle = title,
+        onDismiss = { showChatSettings = false }
+      )
+    }
+
     playingVideoPath?.let { path ->
       VideoPlayerOverlay(
         path = path,
@@ -327,6 +390,96 @@ fun ThreadScreen(
  * ＋ opens the system input for any other emoji; a current reaction from outside
  * the palette shows next to it so it stays retractable.
  */
+/** Full-screen Liquid Glass per-chat notification & privacy settings overlay. */
+@Composable
+private fun ChatSettingsOverlay(
+  peer: String,
+  chatTitle: String,
+  onDismiss: () -> Unit
+) {
+  val account = com.wearosignal.app.AppDeps.account
+  var notifyEnabled by remember(peer) { mutableStateOf(!account.isChatMuted(peer)) }
+  var showSender by remember(peer) { mutableStateOf(account.showSenderForChat(peer)) }
+  var showMessage by remember(peer) { mutableStateOf(account.showMessageForChat(peer)) }
+
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(Color(0xF2060912))
+  ) {
+    ScalingLazyColumn(modifier = Modifier.fillMaxSize()) {
+      item {
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)
+        ) {
+          Text(
+            text = stringResource(R.string.chat_settings_title),
+            style = MaterialTheme.typography.title3,
+            color = Color.White,
+            textAlign = TextAlign.Center
+          )
+          Text(
+            text = chatTitle,
+            style = MaterialTheme.typography.caption2,
+            color = GlassColors.AccentCyan,
+            maxLines = 1,
+            textAlign = TextAlign.Center
+          )
+        }
+      }
+      item {
+        GlassToggleCard(
+          title = stringResource(R.string.chat_settings_notify),
+          checked = notifyEnabled,
+          onCheckedChange = { enabled ->
+            notifyEnabled = enabled
+            account.setChatMuted(peer, !enabled)
+          }
+        )
+      }
+      if (notifyEnabled) {
+        item {
+          GlassToggleCard(
+            title = stringResource(R.string.chat_settings_show_sender),
+            checked = showSender,
+            onCheckedChange = { show ->
+              showSender = show
+              account.setShowSenderForChat(peer, show)
+            }
+          )
+        }
+        item {
+          GlassToggleCard(
+            title = stringResource(R.string.chat_settings_show_message),
+            checked = showMessage,
+            onCheckedChange = { show ->
+              showMessage = show
+              account.setShowMessageForChat(peer, show)
+            }
+          )
+        }
+      }
+      item {
+        Box(
+          contentAlignment = Alignment.Center,
+          modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp)
+        ) {
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .size(42.dp)
+              .liquidBlueGlowCircle()
+              .clickable(onClick = onDismiss)
+          ) {
+            Text("✓", style = MaterialTheme.typography.title3, color = Color.White)
+          }
+        }
+      }
+    }
+  }
+}
+
 @Composable
 private fun ReactionPalette(
   myReaction: String?,

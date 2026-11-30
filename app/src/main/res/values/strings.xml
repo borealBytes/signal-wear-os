@@ -85,4 +85,8 @@
     <string name="status_unlink_confirm">Tap again to unlink</string>
     <string name="status_unlink_desc">Clears local chats &amp; keys</string>
     <string name="status_about">Developed by Cristian Camilo\nUnofficial Signal client • AGPLv3</string>
+    <string name="chat_settings_title">Chat settings</string>
+    <string name="chat_settings_notify">Chat notifications</string>
+    <string name="chat_settings_show_sender">Show sender</string>
+    <string name="chat_settings_show_message">Show message</string>
 </resources>

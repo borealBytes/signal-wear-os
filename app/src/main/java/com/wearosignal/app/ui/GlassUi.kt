@@ -1,0 +1,167 @@
+package com.wearosignal.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.material.Text
+
+/** Liquid Glass / frosted dark surface tokens for WearOSignal. */
+object GlassColors {
+  val AccentCyan = Color(0xFF38BDF8)
+  val AccentBlue = Color(0xFF0EA5E9)
+  val AccentDeepBlue = Color(0xFF0369A1)
+  val GlassTop = Color(0xD91A2234)
+  val GlassBottom = Color(0xB80E1320)
+  val PinnedGlassTop = Color(0xE01D2A44)
+  val PinnedGlassBottom = Color(0xC2111A2E)
+  val RimTop = Color(0x4DFFFFFF)
+  val RimBottom = Color(0x14FFFFFF)
+  val TextSecondary = Color(0xFF9FB0CE)
+}
+
+fun Modifier.liquidGlassSurface(
+  shape: Shape = RoundedCornerShape(22.dp),
+  pinned: Boolean = false
+): Modifier = this
+  .clip(shape)
+  .background(
+    Brush.verticalGradient(
+      if (pinned) listOf(GlassColors.PinnedGlassTop, GlassColors.PinnedGlassBottom)
+      else listOf(GlassColors.GlassTop, GlassColors.GlassBottom)
+    )
+  )
+  .border(
+    width = 1.dp,
+    brush = Brush.verticalGradient(listOf(GlassColors.RimTop, GlassColors.RimBottom)),
+    shape = shape
+  )
+
+fun Modifier.liquidBlueGlowCircle(): Modifier = this
+  .clip(CircleShape)
+  .background(
+    Brush.radialGradient(
+      colors = listOf(Color(0xFF38BDF8), Color(0xFF0284C7), Color(0xCC075985))
+    )
+  )
+  .border(
+    width = 1.2.dp,
+    brush = Brush.verticalGradient(listOf(Color(0x88E0F2FE), Color(0x2238BDF8))),
+    shape = CircleShape
+  )
+
+/** Compact glowing cyan-blue toggle pill matching modern Wear OS glass settings. */
+@Composable
+fun GlassSwitchPill(
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+  width: Dp = 44.dp,
+  height: Dp = 24.dp
+) {
+  val trackBrush = if (checked) {
+    Brush.horizontalGradient(listOf(Color(0xFF0284C7), Color(0xFF38BDF8)))
+  } else {
+    Brush.horizontalGradient(listOf(Color(0xFF2B3242), Color(0xFF1F2533)))
+  }
+  Box(
+    modifier = Modifier
+      .size(width = width, height = height)
+      .clip(CircleShape)
+      .background(trackBrush)
+      .border(1.dp, if (checked) Color(0x66BAE6FD) else Color(0x26FFFFFF), CircleShape)
+      .clickable { onCheckedChange(!checked) }
+      .padding(3.dp),
+    contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart
+  ) {
+    Box(
+      modifier = Modifier
+        .size(height - 6.dp)
+        .clip(CircleShape)
+        .background(Color.White)
+    )
+  }
+}
+
+/** Shared frosted Liquid Glass toggle card used in Global Settings and Per-Chat Settings. */
+@Composable
+fun GlassToggleCard(
+  title: String,
+  subtitle: String? = null,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit
+) {
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    modifier = Modifier
+      .fillMaxWidth()
+      .padding(vertical = 3.dp)
+      .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
+      .clickable { onCheckedChange(!checked) }
+      .padding(horizontal = 14.dp, vertical = 10.dp)
+  ) {
+    Text(
+      text = title,
+      style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
+      color = Color.White,
+      textAlign = TextAlign.Center,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis
+    )
+    Spacer(modifier = Modifier.height(6.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+      GlassSwitchPill(checked = checked, onCheckedChange = onCheckedChange)
+      Spacer(modifier = Modifier.width(8.dp))
+      Text(
+        text = if (checked) "On" else "Off",
+        style = MaterialTheme.typography.caption2.copy(fontWeight = FontWeight.SemiBold),
+        color = if (checked) GlassColors.AccentCyan else GlassColors.TextSecondary
+      )
+    }
+    if (!subtitle.isNullOrEmpty()) {
+      Spacer(modifier = Modifier.height(3.dp))
+      Text(
+        text = subtitle,
+        style = MaterialTheme.typography.caption3,
+        color = GlassColors.TextSecondary,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+      )
+    }
+  }
+}
+
+/** Short relative timestamp like "4m", "2h", "3d" for frosted chat cards. */
+fun formatShortAge(timestampMs: Long): String {
+  val diffSec = ((System.currentTimeMillis() - timestampMs) / 1000L).coerceAtLeast(0L)
+  return when {
+    diffSec < 60 -> "1m"
+    diffSec < 3600 -> "${diffSec / 60}m"
+    diffSec < 86400 -> "${diffSec / 3600}h"
+    else -> "${diffSec / 86400}d"
+  }
+}

@@ -55,42 +55,53 @@ class NotificationPresenter(private val context: Context) {
 
     val manager = NotificationManagerCompat.from(context)
 
-    messages.filterNot { it.fromSelf }.takeLast(5).forEachIndexed { index, message ->
-      val sender = nameResolver(message.senderAci)
-      val title = message.groupId
-        ?.let { groupId -> GroupStateResolver.cachedTitle(groupId)?.let { "$sender @ $it" } ?: "$sender (group)" }
-        ?: sender
-      val notificationId = (message.sentAt % Int.MAX_VALUE).toInt() + index
-      val redactOnLock = AppDeps.account.lockscreenPrivacyEnabled
-      val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-        .setSmallIcon(android.R.drawable.ic_dialog_email)
-        .setContentTitle(title)
-        .setContentText(message.body.ifEmpty { attachmentPlaceholder(message.attachmentType) })
-        .setWhen(message.sentAt)
-        .setContentIntent(contentIntent)
-        .setAutoCancel(true)
-        .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-        .setPriority(NotificationCompat.PRIORITY_HIGH)
-
-      if (redactOnLock) {
-        val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
+    messages
+      .filterNot { it.fromSelf || AppDeps.account.isChatMuted(it.peer) }
+      .takeLast(5)
+      .forEachIndexed { index, message ->
+        val sender = nameResolver(message.senderAci)
+        val fullTitle = message.groupId
+          ?.let { groupId -> GroupStateResolver.cachedTitle(groupId)?.let { "$sender @ $it" } ?: "$sender (group)" }
+          ?: sender
+        val showSender = AppDeps.account.showSenderForChat(message.peer)
+        val showMessage = AppDeps.account.showMessageForChat(message.peer)
+        val displayTitle = if (showSender) fullTitle else "WearOSignal"
+        val displayBody = if (showMessage) {
+          message.body.ifEmpty { attachmentPlaceholder(message.attachmentType) }
+        } else {
+          "New message"
+        }
+        val notificationId = (message.sentAt % Int.MAX_VALUE).toInt() + index
+        val redactOnLock = AppDeps.account.lockscreenPrivacyEnabled
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
           .setSmallIcon(android.R.drawable.ic_dialog_email)
-          .setContentTitle("Signal")
-          .setContentText("New message")
+          .setContentTitle(displayTitle)
+          .setContentText(displayBody)
+          .setWhen(message.sentAt)
           .setContentIntent(contentIntent)
           .setAutoCancel(true)
-          .build()
-        builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-        builder.setPublicVersion(publicVersion)
-      } else {
-        builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+          .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+          .setPriority(NotificationCompat.PRIORITY_HIGH)
+
+        if (redactOnLock) {
+          val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setContentTitle("WearOSignal")
+            .setContentText("New message")
+            .setContentIntent(contentIntent)
+            .setAutoCancel(true)
+            .build()
+          builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+          builder.setPublicVersion(publicVersion)
+        } else {
+          builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        }
+
+        // Wear's native reply (voice/keyboard/canned) via RemoteInput; groups fan out on send.
+        builder.addAction(buildReplyAction(message.peer, message.groupId != null, notificationId))
+
+        manager.notify(notificationId, builder.build())
       }
-
-      // Wear's native reply (voice/keyboard/canned) via RemoteInput; groups fan out on send.
-      builder.addAction(buildReplyAction(message.peer, message.groupId != null, notificationId))
-
-      manager.notify(notificationId, builder.build())
-    }
   }
 
   private fun buildReplyAction(peer: String, isGroup: Boolean, notificationId: Int): NotificationCompat.Action {

@@ -262,6 +262,7 @@ fun WearSignalNavHost() {
       }
       val pickEmoji = rememberEmojiInputLauncher(onEmoji = ::react)
       ThreadScreen(
+        peer = conversation.peer,
         title = conversation.title,
         isGroup = conversation.isGroup,
         messages = messages,

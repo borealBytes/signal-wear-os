@@ -171,6 +171,18 @@ class AccountStore(context: Context) {
     }
   }
 
+  /** Per-chat notification mute (overrides global notifications for this chat). */
+  fun isChatMuted(peer: String): Boolean = prefs.getBoolean("chat_muted_$peer", false)
+  fun setChatMuted(peer: String, muted: Boolean) = prefs.edit { putBoolean("chat_muted_$peer", muted) }
+
+  /** Per-chat notification privacy: whether to show sender name in notifications. */
+  fun showSenderForChat(peer: String): Boolean = prefs.getBoolean("chat_show_sender_$peer", true)
+  fun setShowSenderForChat(peer: String, show: Boolean) = prefs.edit { putBoolean("chat_show_sender_$peer", show) }
+
+  /** Per-chat notification privacy: whether to show message preview in notifications. */
+  fun showMessageForChat(peer: String): Boolean = prefs.getBoolean("chat_show_msg_$peer", true)
+  fun setShowMessageForChat(peer: String, show: Boolean) = prefs.edit { putBoolean("chat_show_msg_$peer", show) }
+
   fun clear() {
     prefs.edit { clear() }
   }

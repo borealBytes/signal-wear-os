@@ -85,4 +85,8 @@
     <string name="status_unlink_confirm">Touchez encore pour confirmer</string>
     <string name="status_unlink_desc">Efface discussions et clés locales</string>
     <string name="status_about">Developed by Cristian Camilo\nClient Signal non officiel • AGPLv3</string>
+    <string name="chat_settings_title">Paramètres du chat</string>
+    <string name="chat_settings_notify">Notifications</string>
+    <string name="chat_settings_show_sender">Afficher l\'expéditeur</string>
+    <string name="chat_settings_show_message">Afficher le message</string>
 </resources>

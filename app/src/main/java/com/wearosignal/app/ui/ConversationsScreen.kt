@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,17 +23,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
-import androidx.wear.compose.material.Button
-import androidx.wear.compose.material.ButtonDefaults
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.CircularProgressIndicator
@@ -41,12 +43,9 @@ import com.wearosignal.app.BuildConfig
 import com.wearosignal.app.R
 import com.wearosignal.app.messages.ConversationRow
 
-private val CHAT_ROW_BG = Color(0xFF1F222A)
-private val PINNED_ROW_BG = Color(0xFF23293A)
-
 /**
- * Home screen: scrollable list of chat cards (pinned chats first with 📌, long-press to pin/unpin
- * or delete chat) clearly differentiated from the 3 circular action buttons (Sync, New, Settings).
+ * Liquid Glass home screen: frosted glass chat cards (pinned chats first with 📌, relative age in
+ * cyan, long-press to pin/unpin or delete) with a glowing floating Settings gear button at bottom center.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -70,22 +69,31 @@ fun ConversationsScreen(
   var confirmDelete by remember { mutableStateOf(false) }
   var pinLimitNotice by remember { mutableStateOf(false) }
 
-  Box(modifier = Modifier.fillMaxSize()) {
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(
+        Brush.radialGradient(
+          colors = listOf(Color(0xFF0E1729), Color(0xFF000000))
+        )
+      )
+  ) {
     ScalingLazyColumn(state = listState) {
       item {
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
-          modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp)
+          modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)
         ) {
           Text(
             text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.title3,
+            style = MaterialTheme.typography.title3.copy(fontWeight = FontWeight.Bold),
+            color = Color.White,
             textAlign = TextAlign.Center
           )
           Text(
             text = "v${BuildConfig.VERSION_NAME}",
             style = MaterialTheme.typography.caption3,
-            color = Color(0xFF9E9E9E),
+            color = GlassColors.TextSecondary,
             textAlign = TextAlign.Center
           )
         }
@@ -96,7 +104,7 @@ fun ConversationsScreen(
           Text(
             text = pollProgress ?: stringResource(R.string.conversations_checking),
             style = MaterialTheme.typography.caption3,
-            color = Color(0xFF9E9E9E),
+            color = GlassColors.AccentCyan,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
           )
@@ -118,21 +126,20 @@ fun ConversationsScreen(
           Text(
             text = stringResource(R.string.conversations_empty),
             style = MaterialTheme.typography.caption1,
+            color = GlassColors.TextSecondary,
             textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
+            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)
           )
         }
       } else {
         items(conversations.size) { i ->
           val conversation = conversations[i]
           val isPinned = conversation.peer in pinnedPeers
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
+          Column(
             modifier = Modifier
               .fillMaxWidth()
-              .padding(vertical = 2.dp)
-              .clip(RoundedCornerShape(18.dp))
-              .background(if (isPinned) PINNED_ROW_BG else CHAT_ROW_BG)
+              .padding(vertical = 3.dp)
+              .liquidGlassSurface(shape = RoundedCornerShape(22.dp), pinned = isPinned)
               .combinedClickable(
                 onClick = { onOpen(conversation) },
                 onLongClick = {
@@ -141,35 +148,50 @@ fun ConversationsScreen(
                   pinLimitNotice = false
                 }
               )
-              .padding(horizontal = 10.dp, vertical = 8.dp)
+              .padding(horizontal = 11.dp, vertical = 9.dp)
           ) {
-            Avatar(
-              name = conversation.title,
-              colorKey = conversation.peer,
-              avatarKey = conversation.peer,
-              size = 34.dp
-            )
-            Column(modifier = Modifier.padding(start = 8.dp).weight(1f)) {
-              val prefix = if (isPinned) "📌 " else ""
-              val suffix = if (conversation.isGroup) " 👥" else ""
-              Text(
-                text = "$prefix${conversation.title}$suffix",
-                style = MaterialTheme.typography.caption1,
-                color = MaterialTheme.colors.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+              Avatar(
+                name = conversation.title,
+                colorKey = conversation.peer,
+                avatarKey = conversation.peer,
+                size = 34.dp
               )
-              Text(
-                text = if (conversation.isGroup || conversation.lastFromSelf) {
-                  "${conversation.lastSender}: ${conversation.lastBody}"
-                } else {
-                  conversation.lastBody
-                },
-                style = MaterialTheme.typography.body2,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-              )
+              Column(modifier = Modifier.padding(start = 8.dp).weight(1f)) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  modifier = Modifier.fillMaxWidth()
+                ) {
+                  val prefix = if (isPinned) "📌 " else ""
+                  val suffix = if (conversation.isGroup) " 👥" else ""
+                  Text(
+                    text = "$prefix${conversation.title}$suffix",
+                    style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                  )
+                  Text(
+                    text = formatShortAge(conversation.lastAt),
+                    style = MaterialTheme.typography.caption3.copy(fontWeight = FontWeight.SemiBold),
+                    color = GlassColors.AccentCyan,
+                    modifier = Modifier.padding(start = 4.dp)
+                  )
+                }
+                Text(
+                  text = if (conversation.isGroup || conversation.lastFromSelf) {
+                    "${conversation.lastSender}: ${conversation.lastBody}"
+                  } else {
+                    conversation.lastBody
+                  },
+                  style = MaterialTheme.typography.body2,
+                  color = Color(0xFFD6E0F5),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.padding(top = 1.dp)
+                )
+              }
             }
           }
         }
@@ -186,45 +208,63 @@ fun ConversationsScreen(
         }
       }
 
-      // 3 circular action buttons: Sync, New message, Settings
+      // Frosted quick actions (Sync & New message) — Settings floats at bottom center
       item {
         Row(
           horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
           verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)
+          modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
         ) {
-          Button(
-            onClick = onPoll,
-            enabled = !polling,
-            colors = ButtonDefaults.primaryButtonColors(),
-            modifier = Modifier.size(46.dp)
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .size(44.dp)
+              .liquidGlassSurface(shape = CircleShape)
+              .clickable(enabled = !polling, onClick = onPoll)
           ) {
             if (polling) {
-              CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+              CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
             } else {
               Icon(
                 painter = painterResource(R.drawable.ic_refresh),
                 contentDescription = stringResource(R.string.conversations_check),
-                modifier = Modifier.size(22.dp)
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
               )
             }
           }
-          Button(
-            onClick = onNewMessage,
-            colors = ButtonDefaults.secondaryButtonColors(),
-            modifier = Modifier.size(46.dp)
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .size(44.dp)
+              .liquidGlassSurface(shape = CircleShape)
+              .clickable(onClick = onNewMessage)
           ) {
-            Text("＋", style = MaterialTheme.typography.title3)
-          }
-          Button(
-            onClick = onOpenSettings,
-            colors = ButtonDefaults.secondaryButtonColors(),
-            modifier = Modifier.size(46.dp)
-          ) {
-            Text("⚙", style = MaterialTheme.typography.title3)
+            Text("＋", style = MaterialTheme.typography.title3, color = Color.White)
           }
         }
       }
+
+      // Clearance so scrolled content never hides behind the floating Settings gear
+      item { Spacer(modifier = Modifier.height(52.dp)) }
+    }
+
+    // Floating glowing blue Liquid Glass Settings button anchored at bottom center
+    Box(
+      contentAlignment = Alignment.Center,
+      modifier = Modifier
+        .align(Alignment.BottomCenter)
+        .padding(bottom = 10.dp)
+        .size(46.dp)
+        .liquidBlueGlowCircle()
+        .clickable(onClick = onOpenSettings)
+    ) {
+      Icon(
+        painter = painterResource(R.drawable.ic_settings),
+        contentDescription = stringResource(R.string.conversations_settings),
+        tint = Color.White,
+        modifier = Modifier.size(22.dp)
+      )
     }
 
     selectedForMenu?.let { target ->
@@ -232,13 +272,17 @@ fun ConversationsScreen(
       Box(
         modifier = Modifier
           .fillMaxSize()
-          .background(Color(0xEE000000))
+          .background(Color(0xEE050810))
           .clickable { selectedForMenu = null },
         contentAlignment = Alignment.Center
       ) {
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
+            .padding(14.dp)
         ) {
           Text(
             text = target.title,
