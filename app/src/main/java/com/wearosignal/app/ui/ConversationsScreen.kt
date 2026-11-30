@@ -249,22 +249,49 @@ fun ConversationsScreen(
       item { Spacer(modifier = Modifier.height(52.dp)) }
     }
 
-    // Floating glowing blue Liquid Glass Settings button anchored at bottom center
-    Box(
-      contentAlignment = Alignment.Center,
-      modifier = Modifier
-        .align(Alignment.BottomCenter)
-        .padding(bottom = 10.dp)
-        .size(46.dp)
-        .liquidBlueGlowCircle()
-        .clickable(onClick = onOpenSettings)
-    ) {
-      Icon(
-        painter = painterResource(R.drawable.ic_settings),
-        contentDescription = stringResource(R.string.conversations_settings),
-        tint = Color.White,
-        modifier = Modifier.size(22.dp)
+    // Floating main button anchored at bottom center: Hermes-style Orb (fork default) or the
+    // upstream glowing-blue glass circle, and its tap action (Settings / New message / Sync) is
+    // user-selectable in Settings ▸ Main button.
+    run {
+      val account = com.wearosignal.app.AppDeps.account
+      val action = account.mainButtonAction
+      val glyph = when (action) {
+        "compose" -> R.drawable.ic_message
+        "poll" -> R.drawable.ic_refresh
+        else -> R.drawable.ic_settings
+      }
+      val actionLabel = stringResource(
+        when (action) {
+          "compose" -> R.string.conversations_new_message
+          "poll" -> R.string.conversations_check
+          else -> R.string.conversations_settings
+        }
       )
+      val fire: () -> Unit = when (action) {
+        "compose" -> onNewMessage
+        "poll" -> { { if (!polling) onPoll() } }
+        else -> onOpenSettings
+      }
+      Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) {
+        if (account.mainButtonStyle == "orb") {
+          OrbButton(glyphRes = glyph, contentDescription = actionLabel, onTap = fire, diameter = 48.dp)
+        } else {
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .size(46.dp)
+              .liquidBlueGlowCircle()
+              .clickable(onClick = fire)
+          ) {
+            Icon(
+              painter = painterResource(glyph),
+              contentDescription = actionLabel,
+              tint = Color.White,
+              modifier = Modifier.size(22.dp)
+            )
+          }
+        }
+      }
     }
 
     selectedForMenu?.let { target ->

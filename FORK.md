@@ -1,0 +1,56 @@
+# FORK.md — Signal Wear OS (borealBytes fork of soycamiloypunto/wearosignal)
+
+Fork of **WearOSignal** (AGPLv3, © Cristian Camilo) renamed **Signal Wear OS**.
+"Signal" is used descriptively only — this is an independent, unofficial Signal client and is not
+affiliated with or endorsed by Signal Messenger, LLC.
+
+## Branch strategy (selective upstream inheritance)
+
+The base clone at `/run/media/clay/dev/wearosignal` is **bare**; all work happens in worktrees:
+
+| Ref | Meaning |
+|---|---|
+| `origin/main` (bare: `main`) | upstream mirror — fast-forward only (`git fetch origin main:main` won't touch it since bare stores it directly: `git fetch origin`) |
+| `mine/main` | our fork's long-lived main (rebrand, options, fork-only features) — `wearosignal/main` worktree |
+| `feat/*` | slice branches cut from `mine/main` — e.g. `feat/orb-redesign` in `wearosignal/orb-redesign` |
+
+Upstream never owns our history and our history never silently swallows theirs:
+
+```bash
+cd /run/media/clay/dev/wearosignal
+git fetch origin                     # updates the local 'main' to upstream's tip
+git -C main checkout mine/main
+git merge origin/main  # wait: in a bare-based layout use: git merge main
+# merge classifies conflicts hunk-by-hunk (never --ours/--theirs blind);
+# to take ONE upstream feature only: git cherry-pick <sha>
+```
+
+Clean break later = stop fetching upstream; `mine/main` just continues.
+
+## First slice: orb-redesign (this branch)
+
+- `ui/OrbButton.kt` — the Hermes Wear OS orb (dark `#0D1117` disc, press-brighten, white glyph)
+  ported from `hermes-wearos` `voice/TalkOrb.kt` (tap-only; no PTT/dial semantics here yet).
+- Home screen's floating button renders **orb** (fork default) or upstream **glass** circle —
+  Settings ▸ Main button (style + tap action: Settings / New message / Sync).
+  Prefs in `AccountStore` (`main_button_style`, `main_button_action`).
+- Rebadge: `app_name`/tile/complication → "Signal Wear OS" (5 locales); about-line credits the
+  original author; `versionName` gets a `-swo` suffix so fork installs never masquerade as upstream.
+
+## Release signing
+
+Fork keystore (NOT upstream's shared debug key): alias `wearosignal`, store/key password
+`wearosignal`, at `keystore/wearosignal.keystore` (gitignored). Master backup:
+`~/.hermes/keys/wearosignal-swo-release.jks` (password noted in
+`~/.hermes/keys/wearos-keystore-passwords.txt`). A signature change on an existing install forces
+uninstall + re-link, so never swap this keystore once a fork build is on a watch.
+
+## Building (uses the hermes-wearos devkit — Android SDK + NDK 27.2.12479018 already there)
+
+```bash
+cd /run/media/clay/dev/wearosignal/orb-redesign
+export ANDROID_HOME=/run/media/clay/dev/hermes-wearos-worktrees/devkit/android-sdk
+export GRADLE_USER_HOME=/run/media/clay/dev/hermes-wearos-worktrees/devkit/gradle-home
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+./gradlew :app:assembleRelease    # → app/build/outputs/apk/release/app-release.apk
+```

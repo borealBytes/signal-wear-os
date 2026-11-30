@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">WearOSignal</string>
-    <string name="tile_label">WearOSignal</string>
-    <string name="complication_label">WearOSignal non letti</string>
+    <string name="app_name">Signal Wear OS</string>
+    <string name="tile_label">Signal Wear OS</string>
+    <string name="complication_label">Signal Wear OS non letti</string>
 
     <!-- Pairing -->
     <string name="pairing_qr_description">Codice QR di associazione</string>
@@ -84,9 +84,14 @@
     <string name="status_unlink">Scollega orologio</string>
     <string name="status_unlink_confirm">Tocca ancora per confermare</string>
     <string name="status_unlink_desc">Cancella chat e chiavi locali</string>
-    <string name="status_about">Developed by Cristian Camilo\nClient Signal non ufficiale • AGPLv3</string>
+    <string name="status_about">Fork of WearOSignal by Cristian Camilo\nClient Signal non ufficiale • AGPLv3</string>
     <string name="chat_settings_title">Impostazioni chat</string>
     <string name="chat_settings_notify">Notifiche</string>
     <string name="chat_settings_show_sender">Mostra mittente</string>
     <string name="chat_settings_show_message">Mostra messaggio</string>
+
+    <!-- Main button (fork, orb-redesign) -->
+    <string name="main_button_section">Pulsante principale</string>
+    <string name="main_button_style">Stile</string>
+    <string name="main_button_action">Apri al tocco</string>
 </resources>

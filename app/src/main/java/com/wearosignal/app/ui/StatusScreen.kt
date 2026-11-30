@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -68,6 +69,8 @@ fun StatusScreen(
   var backgroundPolling by remember { mutableStateOf(account.backgroundPollingEnabled) }
   var readReceipts by remember { mutableStateOf(account.sendReadReceipts) }
   var lockscreenPrivacy by remember { mutableStateOf(account.lockscreenPrivacyEnabled) }
+  var mainStyle by remember { mutableStateOf(account.mainButtonStyle) }
+  var mainAction by remember { mutableStateOf(account.mainButtonAction) }
   var override by remember { mutableStateOf(account.phoneConnectedOverride) }
   var confirmClearChats by remember { mutableStateOf(false) }
   var confirmUnlink by remember { mutableStateOf(false) }
@@ -184,6 +187,89 @@ fun StatusScreen(
             account.lockscreenPrivacyEnabled = checked
           }
         )
+      }
+
+      // ── Main button (fork section, orb-redesign) ─────────────────────────────
+      item {
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+          Text(
+            text = stringResource(R.string.main_button_section),
+            style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
+            color = Color.White,
+            textAlign = TextAlign.Center
+          )
+          Spacer(modifier = Modifier.height(8.dp))
+          Text(
+            text = stringResource(R.string.main_button_style),
+            style = MaterialTheme.typography.caption3,
+            color = GlassColors.TextSecondary
+          )
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            modifier = Modifier.padding(top = 4.dp)
+          ) {
+            MainButtonPreview(
+              selected = mainStyle == "glass",
+              onClick = { mainStyle = "glass"; account.mainButtonStyle = "glass" }
+            ) {
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(38.dp).liquidBlueGlowCircle()
+              ) {
+                Icon(painterResource(R.drawable.ic_settings), null, tint = Color.White, modifier = Modifier.size(18.dp))
+              }
+            }
+            MainButtonPreview(
+              selected = mainStyle == "orb",
+              onClick = { mainStyle = "orb"; account.mainButtonStyle = "orb" }
+            ) {
+              OrbButton(glyphRes = R.drawable.ic_settings, contentDescription = null, onTap = { mainStyle = "orb"; account.mainButtonStyle = "orb" }, diameter = 38.dp)
+            }
+          }
+          Spacer(modifier = Modifier.height(8.dp))
+          Text(
+            text = stringResource(R.string.main_button_action),
+            style = MaterialTheme.typography.caption3,
+            color = GlassColors.TextSecondary
+          )
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+            modifier = Modifier.padding(top = 4.dp)
+          ) {
+            listOf(
+              "settings" to R.drawable.ic_settings,
+              "compose" to R.drawable.ic_message,
+              "poll" to R.drawable.ic_refresh
+            ).forEach { (value, glyph) ->
+              MainButtonPreview(
+                selected = mainAction == value,
+                onClick = { mainAction = value; account.mainButtonAction = value }
+              ) {
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier
+                    .size(38.dp)
+                    .then(
+                      if (mainStyle == "orb") Modifier
+                        .clip(CircleShape)
+                        .background(Color(0xFF0D1117))
+                        .border(1.dp, Color(0x33FFFFFF), CircleShape)
+                      else Modifier.liquidGlassSurface(shape = CircleShape)
+                    )
+                ) {
+                  Icon(painterResource(glyph), null, tint = Color.White, modifier = Modifier.size(18.dp))
+                }
+              }
+            }
+          }
+        }
       }
 
       if (BuildConfig.DEBUG) {
@@ -312,5 +398,31 @@ fun StatusScreen(
         )
       }
     }
+  }
+}
+
+/**
+ * Selectable circular preview slot for the Main button section: renders [content] and rings it
+ * with the Signal cyan rim when selected.
+ */
+@Composable
+private fun MainButtonPreview(
+  selected: Boolean,
+  onClick: () -> Unit,
+  content: @Composable () -> Unit
+) {
+  Box(
+    contentAlignment = Alignment.Center,
+    modifier = Modifier
+      .size(46.dp)
+      .clip(CircleShape)
+      .border(
+        width = if (selected) 2.dp else 0.dp,
+        color = GlassColors.AccentCyan,
+        shape = CircleShape
+      )
+      .clickable(onClick = onClick),
+  ) {
+    content()
   }
 }

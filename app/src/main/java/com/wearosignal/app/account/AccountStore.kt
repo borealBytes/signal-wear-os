@@ -171,6 +171,20 @@ class AccountStore(context: Context) {
     }
   }
 
+  /**
+   * The floating main button at the bottom of the home screen (fork addition, orb-redesign):
+   * "orb" renders the Hermes-style dark disc (this fork's default), "glass" keeps upstream's
+   * glowing blue Liquid Glass circle. Unknown values fall back to the fork default.
+   */
+  var mainButtonStyle: String
+    get() = prefs.getString("main_button_style", "orb")?.takeIf { it in MAIN_BUTTON_STYLES } ?: "orb"
+    set(value) = prefs.edit { putString("main_button_style", value) }
+
+  /** What the main button's tap does: "settings" (default), "compose", or "poll". */
+  var mainButtonAction: String
+    get() = prefs.getString("main_button_action", "settings")?.takeIf { it in MAIN_BUTTON_ACTIONS } ?: "settings"
+    set(value) = prefs.edit { putString("main_button_action", value) }
+
   /** Per-chat notification mute (overrides global notifications for this chat). */
   fun isChatMuted(peer: String): Boolean = prefs.getBoolean("chat_muted_$peer", false)
   fun setChatMuted(peer: String, muted: Boolean) = prefs.edit { putBoolean("chat_muted_$peer", muted) }
@@ -189,6 +203,8 @@ class AccountStore(context: Context) {
 
   companion object {
     const val MAX_PINNED_CHATS = 3
+    val MAIN_BUTTON_STYLES = setOf("orb", "glass")
+    val MAIN_BUTTON_ACTIONS = setOf("settings", "compose", "poll")
     val DEFAULT_FAVORITE_EMOJIS = listOf("👍", "❤️", "😂", "😊", "🙏", "👌", "🔥", "😢", "🎉")
     val DEFAULT_QUICK_REPLIES = listOf("Ok 👍", "Ya voy", "En un momento", "Gracias", "Te llamo luego")
   }

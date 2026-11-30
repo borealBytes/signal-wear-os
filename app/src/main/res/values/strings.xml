@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">WearOSignal</string>
-    <string name="tile_label">WearOSignal</string>
-    <string name="complication_label">WearOSignal unread</string>
+    <string name="app_name">Signal Wear OS</string>
+    <string name="tile_label">Signal Wear OS</string>
+    <string name="complication_label">Signal Wear OS unread</string>
 
     <!-- Pairing -->
     <string name="pairing_qr_description">Pairing QR code</string>
@@ -84,9 +84,14 @@
     <string name="status_unlink">Unlink watch</string>
     <string name="status_unlink_confirm">Tap again to unlink</string>
     <string name="status_unlink_desc">Clears local chats &amp; keys</string>
-    <string name="status_about">Developed by Cristian Camilo\nUnofficial Signal client • AGPLv3</string>
+    <string name="status_about">Fork of WearOSignal by Cristian Camilo\nUnofficial Signal client • AGPLv3</string>
     <string name="chat_settings_title">Chat settings</string>
     <string name="chat_settings_notify">Chat notifications</string>
     <string name="chat_settings_show_sender">Show sender</string>
     <string name="chat_settings_show_message">Show message</string>
+
+    <!-- Main button (fork, orb-redesign) -->
+    <string name="main_button_section">Main button</string>
+    <string name="main_button_style">Style</string>
+    <string name="main_button_action">Tap opens</string>
 </resources>
