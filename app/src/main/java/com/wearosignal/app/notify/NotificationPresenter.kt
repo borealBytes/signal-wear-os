@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import com.wearosignal.app.AppDeps
+import com.wearosignal.app.R
 import com.wearosignal.app.messages.EnvelopeProcessor
 import com.wearosignal.app.messages.GroupStateResolver
 import com.wearosignal.app.messages.attachmentPlaceholder
@@ -65,7 +66,7 @@ class NotificationPresenter(private val context: Context) {
           ?: sender
         val showSender = AppDeps.account.showSenderForChat(message.peer)
         val showMessage = AppDeps.account.showMessageForChat(message.peer)
-        val displayTitle = if (showSender) fullTitle else "WearOSignal"
+        val displayTitle = if (showSender) fullTitle else context.getString(R.string.app_name)
         val displayBody = if (showMessage) {
           message.body.ifEmpty { attachmentPlaceholder(message.attachmentType) }
         } else {
@@ -86,7 +87,7 @@ class NotificationPresenter(private val context: Context) {
         if (redactOnLock) {
           val publicVersion = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_email)
-            .setContentTitle("WearOSignal")
+            .setContentTitle(context.getString(R.string.app_name))
             .setContentText("New message")
             .setContentIntent(contentIntent)
             .setAutoCancel(true)

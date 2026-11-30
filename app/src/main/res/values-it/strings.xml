@@ -94,4 +94,8 @@
     <string name="main_button_section">Pulsante principale</string>
     <string name="main_button_style">Stile</string>
     <string name="main_button_action">Apri al tocco</string>
+
+    <string name="status_screenshots">Sicurezza screenshot</string>
+    <string name="status_screenshots_on_desc">Screenshot bloccati (stile Signal)</string>
+    <string name="status_screenshots_off_desc">Screenshot consentiti — modalità debug adb/agenti</string>
 </resources>

@@ -94,4 +94,8 @@
     <string name="main_button_section">Bouton principal</string>
     <string name="main_button_style">Style</string>
     <string name="main_button_action">Ouvrir au toucher</string>
+
+    <string name="status_screenshots">Sécurité des captures</string>
+    <string name="status_screenshots_on_desc">Captures bloquées (style Signal)</string>
+    <string name="status_screenshots_off_desc">Captures autorisées — mode débogage adb/agents</string>
 </resources>

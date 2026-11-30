@@ -94,4 +94,8 @@
     <string name="main_button_section">Main button</string>
     <string name="main_button_style">Style</string>
     <string name="main_button_action">Tap opens</string>
+
+    <string name="status_screenshots">Screenshot security</string>
+    <string name="status_screenshots_on_desc">Screenshots blocked (Signal-style)</string>
+    <string name="status_screenshots_off_desc">Screenshots allowed — debug mode for adb/agents</string>
 </resources>

@@ -3,6 +3,7 @@ package com.wearosignal.app.ui
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,10 +52,25 @@ class MainActivity : ComponentActivity() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
+    applyScreenshotProtection()
     setContent {
       MaterialTheme {
         WearSignalNavHost()
       }
+    }
+  }
+
+  /** Re-read at every resume so toggling Settings ▸ Screenshot security takes effect app-wide. */
+  override fun onResume() {
+    super.onResume()
+    applyScreenshotProtection()
+  }
+
+  private fun applyScreenshotProtection() {
+    if (AppDeps.account.screenshotProtectionEnabled) {
+      window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+    } else {
+      window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
   }
 }

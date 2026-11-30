@@ -185,6 +185,15 @@ class AccountStore(context: Context) {
     get() = prefs.getString("main_button_action", "settings")?.takeIf { it in MAIN_BUTTON_ACTIONS } ?: "settings"
     set(value) = prefs.edit { putString("main_button_action", value) }
 
+  /**
+   * Screenshot protection (mirrors Signal Android's Screen Security): on by default, sets
+   * FLAG_SECURE so screen captures, recents thumbnails, and non-secure displays never see chat
+   * content. Toggle OFF for adb screencap proof and agent-driven UI automation.
+   */
+  var screenshotProtectionEnabled: Boolean
+    get() = prefs.getBoolean("screenshot_protection", true)
+    set(value) = prefs.edit { putBoolean("screenshot_protection", value) }
+
   /** Per-chat notification mute (overrides global notifications for this chat). */
   fun isChatMuted(peer: String): Boolean = prefs.getBoolean("chat_muted_$peer", false)
   fun setChatMuted(peer: String, muted: Boolean) = prefs.edit { putBoolean("chat_muted_$peer", muted) }

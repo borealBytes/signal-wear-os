@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.view.WindowManager
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Chip
@@ -71,6 +72,7 @@ fun StatusScreen(
   var lockscreenPrivacy by remember { mutableStateOf(account.lockscreenPrivacyEnabled) }
   var mainStyle by remember { mutableStateOf(account.mainButtonStyle) }
   var mainAction by remember { mutableStateOf(account.mainButtonAction) }
+  var screenshotProtection by remember { mutableStateOf(account.screenshotProtectionEnabled) }
   var override by remember { mutableStateOf(account.phoneConnectedOverride) }
   var confirmClearChats by remember { mutableStateOf(false) }
   var confirmUnlink by remember { mutableStateOf(false) }
@@ -185,6 +187,30 @@ fun StatusScreen(
           onCheckedChange = { checked ->
             lockscreenPrivacy = checked
             account.lockscreenPrivacyEnabled = checked
+          }
+        )
+      }
+
+      item {
+        GlassToggleCard(
+          title = stringResource(R.string.status_screenshots),
+          subtitle = stringResource(
+            if (screenshotProtection) R.string.status_screenshots_on_desc else R.string.status_screenshots_off_desc
+          ),
+          checked = screenshotProtection,
+          onCheckedChange = { checked ->
+            screenshotProtection = checked
+            account.screenshotProtectionEnabled = checked
+            // Apply to the live window immediately (MainActivity.onResume re-reads it anyway).
+            var ctx: android.content.Context = context
+            while (ctx is android.content.ContextWrapper) {
+              if (ctx is android.app.Activity) {
+                if (checked) ctx.window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+                else ctx.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                break
+              }
+              ctx = ctx.baseContext
+            }
           }
         )
       }
