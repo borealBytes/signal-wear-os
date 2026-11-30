@@ -226,22 +226,39 @@
 
     <section id="beta">
       <h2 data-i18n="beta_title">Únete a la Beta (Wear OS)</h2>
-      <p class="section-lead" data-i18n="beta_lead">¿Tienes un Samsung Galaxy Watch 4/5/6/7/Ultra u otro reloj con Wear OS 3+? Únete al instante (acceso abierto sin espera) y ayúdanos a mejorar WearOSignal.</p>
+      <p class="section-lead" data-i18n="beta_lead">¿Tienes un Samsung Galaxy Watch 4/5/6/7/Ultra u otro reloj con Wear OS 3+? Sigue estos 3 pasos en orden (acceso inmediato, sin esperas):</p>
       <div class="grid">
         <div class="card">
-          <h3 data-i18n="beta_s1_t">1. Únete al grupo de testers</h3>
-          <p data-i18n="beta_s1_d">Entra al grupo oficial de WearOSignal con tu cuenta de Google Play y pulsa Unirme al grupo (acceso inmediato).</p>
+          <h3 data-i18n="beta_s1_t">1. Regístrate en Google Groups</h3>
+          <p data-i18n="beta_s1_d">Entra al grupo oficial de testers usando la misma cuenta de Google que tienes en Google Play y pulsa «Unirme al grupo».</p>
           <p style="margin-top: 12px;">
-            <a class="btn btn-primary" href="https://groups.google.com/g/wearosignal-testers/" target="_blank" rel="noopener" data-i18n="cta_beta">Unirme a la Beta</a>
+            <a class="btn btn-primary" href="https://groups.google.com/g/wearosignal-testers/" target="_blank" rel="noopener" data-i18n="beta_b1">1. Unirme a Google Groups</a>
           </p>
         </div>
         <div class="card">
-          <h3 data-i18n="beta_s2_t">2. Instala desde Google Play</h3>
-          <p data-i18n="beta_s2_d">Inmediatamente después de unirte al grupo, abre el enlace oficial de pruebas de Google Play, acepta ser verificador e instala WearOSignal directo en tu reloj.</p>
+          <h3 data-i18n="beta_s2_t">2. Activa tu acceso a la Beta</h3>
+          <p data-i18n="beta_s2_d">Abre el enlace de pruebas en la web con esa misma cuenta y pulsa «Convertirse en verificador / Become a tester».</p>
           <p style="margin-top: 12px;">
-            <a class="btn btn-secondary" href="https://play.google.com/apps/testing/com.wearosignal.app" target="_blank" rel="noopener" data-i18n="beta_play_btn">Abrir en Google Play</a>
+            <a class="btn btn-secondary" href="https://play.google.com/apps/testing/com.wearosignal.app" target="_blank" rel="noopener" data-i18n="beta_b2">2. Unirme desde la Web</a>
           </p>
         </div>
+        <div class="card">
+          <h3 data-i18n="beta_s3_t">3. Instala la app en tu reloj</h3>
+          <p data-i18n="beta_s3_d">Una vez aceptado como tester, abre la ficha de Google Play desde Android (en «Instalar en más dispositivos» elige tu reloj) o búscala directo en la Play Store del reloj.</p>
+          <p style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px;">
+            <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.wearosignal.app" target="_blank" rel="noopener" data-i18n="beta_b3_android">Abrir en Android / Play Store</a>
+            <a class="btn btn-secondary" href="https://play.google.com/apps/testing/com.wearosignal.app" target="_blank" rel="noopener" data-i18n="beta_b3_web">Enlace Beta Web</a>
+          </p>
+        </div>
+      </div>
+      <div class="notice" style="margin-top: 20px;">
+        <strong style="color: #fff; display: block; margin-bottom: 8px;" data-i18n="beta_trouble_t">¿No puedes instalarla o no aparece tu reloj? Revisa esto:</strong>
+        <ul style="margin-top: 4px;">
+          <li data-i18n="beta_tr1">Misma cuenta de Google: verifica que hayas iniciado sesión con la misma cuenta de Google tanto en el celular como en el reloj y en Google Groups.</li>
+          <li data-i18n="beta_tr2">Evita múltiples cuentas en el navegador: si tienes más de una cuenta de Google abierta en Chrome/navegador, Google Play puede dar error o decir «No disponible». Abre los enlaces en una pestaña de incógnito iniciando sesión solo con tu cuenta de Play Store.</li>
+          <li data-i18n="beta_tr3">Reloj vinculado a tu cuenta: asegúrate de que tu reloj Wear OS esté emparejado, con conexión (Wi-Fi/Bluetooth) y registrado en la misma cuenta de Google dentro de la Play Store del reloj.</li>
+          <li data-i18n="beta_tr4">Instala directo desde el reloj: tras completar los pasos 1 y 2, espera 1–2 minutos, abre Google Play Store directamente en tu reloj, busca «WearOSignal» e instálala desde allí.</li>
+        </ul>
       </div>
     </section>
 
@@ -331,10 +348,18 @@ adb install -r --no-streaming app\build\outputs\apk\debug\app-debug.apk</code></
         f4_t: "Fotos, stickers, GIFs y videos", f4_d: "Soporte completo para ver imágenes, stickers WebP, GIFs animados (ImageDecoder) y videos MP4 en pantalla completa.",
         f5_t: "Mensajes temporales y borrado sincronizado", f5_d: "Purga automáticamente mensajes expirados según el temporizador de Signal y sincroniza eliminaciones (Para mí, Para todos y borrar chat) con tu teléfono.",
         f6_t: "5 idiomas y ajustes Wear OS", f6_d: "Español, Inglés, Francés, Portugués e Italiano automáticos; contactos En Signal / Sin Signal, Tile, Complication, vaciar chats y desvincular reloj.",
-        beta_title: "Únete a la Beta (Wear OS)", beta_lead: "¿Tienes un Samsung Galaxy Watch 4/5/6/7/Ultra u otro reloj con Wear OS 3+? Únete al instante (acceso abierto sin espera) y ayúdanos a mejorar WearOSignal.",
-        beta_s1_t: "1. Únete al grupo de testers", beta_s1_d: "Entra al grupo oficial de WearOSignal con tu cuenta de Google Play y pulsa Unirme al grupo (acceso inmediato).",
-        beta_s2_t: "2. Instala desde Google Play", beta_s2_d: "Inmediatamente después de unirte al grupo, abre el enlace oficial de pruebas de Google Play, acepta ser verificador e instala WearOSignal directo en tu reloj.",
-        beta_play_btn: "Abrir en Google Play",
+        beta_title: "Únete a la Beta (Wear OS)", beta_lead: "¿Tienes un Samsung Galaxy Watch 4/5/6/7/Ultra u otro reloj con Wear OS 3+? Sigue estos 3 pasos en orden (acceso inmediato, sin esperas):",
+        beta_s1_t: "1. Regístrate en Google Groups", beta_s1_d: "Entra al grupo oficial de testers usando la misma cuenta de Google que tienes en Google Play y pulsa «Unirme al grupo».",
+        beta_b1: "1. Unirme a Google Groups",
+        beta_s2_t: "2. Activa tu acceso a la Beta", beta_s2_d: "Abre el enlace de pruebas en la web con esa misma cuenta y pulsa «Convertirse en verificador / Become a tester».",
+        beta_b2: "2. Unirme desde la Web",
+        beta_s3_t: "3. Instala la app en tu reloj", beta_s3_d: "Una vez aceptado como tester, abre la ficha de Google Play desde Android (en «Instalar en más dispositivos» elige tu reloj) o búscala directo en la Play Store del reloj.",
+        beta_b3_android: "Abrir en Android / Play Store", beta_b3_web: "Enlace Beta Web",
+        beta_trouble_t: "¿No puedes instalarla o no aparece tu reloj? Revisa esto:",
+        beta_tr1: "Misma cuenta de Google: verifica que hayas iniciado sesión con la misma cuenta de Google tanto en el celular como en el reloj y en Google Groups.",
+        beta_tr2: "Evita múltiples cuentas en el navegador: si tienes más de una cuenta de Google abierta en el navegador, Google Play puede mostrar «No disponible». Abre los enlaces en una pestaña de incógnito iniciando sesión solo con tu cuenta de Play Store.",
+        beta_tr3: "Reloj vinculado a tu cuenta: asegúrate de que tu reloj Wear OS esté emparejado, con conexión (Wi-Fi/Bluetooth) y registrado en la misma cuenta de Google en la Play Store del reloj.",
+        beta_tr4: "Instala directo desde el reloj: tras completar los pasos 1 y 2, espera 1–2 minutos, abre Google Play Store directamente en tu reloj, busca «WearOSignal» e instálala desde allí.",
         arch_title: "Detalle técnico y seguridad", arch_lead: "Transparencia total sobre cómo se conecta WearOSignal, cómo cifra tus datos y por qué cumple con Google Play.",
         th_area: "Área", th_detail: "Detalle técnico",
         t1_k: "Protocolo Signal", t1_v: "Dispositivo vinculado por QR usando libsignal-android 0.94.4 y libsignal-service.",
@@ -363,10 +388,18 @@ adb install -r --no-streaming app\build\outputs\apk\debug\app-debug.apk</code></
         f4_t: "Photos, stickers, GIFs & videos", f4_d: "Full viewing support for photos, WebP stickers, animated GIFs (ImageDecoder), and full-screen MP4 videos.",
         f5_t: "Disappearing messages & synced deletes", f5_d: "Automatically purges expired messages matching your Signal timer and syncs Delete for me, Delete for all, and chat deletions with your phone.",
         f6_t: "5 languages & Wear OS Settings", f6_d: "Automatic English, Spanish, French, Portuguese & Italian; On Signal / Not on Signal contacts, Tile, Complication, Clear chats & Unlink.",
-        beta_title: "Join the Beta (Wear OS)", beta_lead: "Own a Samsung Galaxy Watch 4/5/6/7/Ultra or Wear OS 3+ watch? Join instantly (open access, no approval wait) and help improve WearOSignal.",
-        beta_s1_t: "1. Join the testers group", beta_s1_d: "Open the official WearOSignal Google Group with your Google Play account and click Join group (instant access).",
-        beta_s2_t: "2. Install from Google Play", beta_s2_d: "Right after joining the group, open the official Google Play testing link, opt in as a tester, and install WearOSignal directly on your watch.",
-        beta_play_btn: "Open on Google Play",
+        beta_title: "Join the Beta (Wear OS)", beta_lead: "Own a Samsung Galaxy Watch 4/5/6/7/Ultra or Wear OS 3+ watch? Follow these 3 steps in order (instant open access, no approval wait):",
+        beta_s1_t: "1. Join Google Groups", beta_s1_d: "Open the official testers group using the exact same Google account linked to your Google Play Store and click 'Join group'.",
+        beta_b1: "1. Join Google Groups",
+        beta_s2_t: "2. Opt in to the Beta (Web)", beta_s2_d: "Open the Google Play testing link with that same account and click 'Become a tester'.",
+        beta_b2: "2. Join on the Web",
+        beta_s3_t: "3. Install on your watch", beta_s3_d: "Once opted in, open the Google Play Store listing on Android (tap 'Install on more devices' and select your watch) or search WearOSignal directly on your watch.",
+        beta_b3_android: "Join on Android / Play Store", beta_b3_web: "Web Testing Link",
+        beta_trouble_t: "Can't install or your watch doesn't show up? Check these tips:",
+        beta_tr1: "Same Google account everywhere: make sure you are signed into the exact same Google account on your phone, your watch, and Google Groups.",
+        beta_tr2: "Avoid multiple Google accounts in your browser: having more than one Google account signed in often causes 'App not found' or 'Not available'. Open the links in an Incognito/Private tab signed into only your Play Store account.",
+        beta_tr3: "Watch registered to your Google account: verify your Wear OS watch is paired, online (Wi-Fi/Bluetooth), and signed into the same Google account in the watch's Play Store.",
+        beta_tr4: "Install directly from the watch: after steps 1 & 2, wait 1–2 minutes, open the Play Store app directly on your watch, search 'WearOSignal', and install from there.",
         arch_title: "Technical details & security", arch_lead: "Full transparency on how WearOSignal connects, encrypts your data, and complies with Google Play.",
         th_area: "Area", th_detail: "Technical detail",
         t1_k: "Signal Protocol", t1_v: "QR-linked secondary device powered by libsignal-android 0.94.4 and libsignal-service.",
@@ -395,10 +428,18 @@ adb install -r --no-streaming app\build\outputs\apk\debug\app-debug.apk</code></
         f4_t: "Photos, stickers, GIFs et vidéos", f4_d: "Affichage complet des photos, stickers WebP, GIFs animés (ImageDecoder) et vidéos MP4 en plein écran.",
         f5_t: "Messages éphémères et suppressions synchronisées", f5_d: "Efface automatiquement les messages expirés et synchronise les suppressions (Pour moi, Pour tous, discussion) avec votre téléphone.",
         f6_t: "5 langues et paramètres Wear OS", f6_d: "Français, Anglais, Espagnol, Portugais et Italien automatiques ; contacts Sur Signal / Sans Signal, Tuile, Complication et dissociation.",
-        beta_title: "Rejoindre la Bêta (Wear OS)", beta_lead: "Vous avez une Samsung Galaxy Watch 4/5/6/7/Ultra ou une montre Wear OS 3+ ? Accès immédiat sans attente pour tester WearOSignal.",
-        beta_s1_t: "1. Rejoignez le groupe de testeurs", beta_s1_d: "Ouvrez le Google Group officiel WearOSignal avec votre compte Google Play et cliquez sur Rejoindre (accès immédiat).",
-        beta_s2_t: "2. Installez depuis Google Play", beta_s2_d: "Juste après avoir rejoint le groupe, ouvrez le lien Google Play, acceptez de devenir testeur et installez WearOSignal sur votre montre.",
-        beta_play_btn: "Ouvrir dans Google Play",
+        beta_title: "Rejoindre la Bêta (Wear OS)", beta_lead: "Vous avez une Samsung Galaxy Watch 4/5/6/7/Ultra ou une montre Wear OS 3+ ? Suivez ces 3 étapes dans l'ordre (accès immédiat) :",
+        beta_s1_t: "1. Rejoignez Google Groups", beta_s1_d: "Ouvrez le groupe officiel avec le même compte Google que Google Play et cliquez sur « Rejoindre le groupe ».",
+        beta_b1: "1. Rejoindre Google Groups",
+        beta_s2_t: "2. Activez l'accès Bêta (Web)", beta_s2_d: "Ouvrez le lien de test Google Play avec ce même compte et cliquez sur « Devenir testeur ».",
+        beta_b2: "2. Rejoindre sur le Web",
+        beta_s3_t: "3. Installez sur votre montre", beta_s3_d: "Une fois inscrit, ouvrez la fiche Google Play sur Android (« Installer sur d'autres appareils » → votre montre) ou cherchez WearOSignal directement sur la montre.",
+        beta_b3_android: "Ouvrir sur Android / Play Store", beta_b3_web: "Lien Bêta Web",
+        beta_trouble_t: "Impossible d'installer ou la montre n'apparaît pas ? Vérifiez ceci :",
+        beta_tr1: "Même compte Google : assurez-vous d'être connecté au même compte Google sur votre téléphone, votre montre et Google Groups.",
+        beta_tr2: "Évitez plusieurs comptes Google dans le navigateur : si plusieurs comptes sont ouverts, Google Play peut afficher « Indisponible ». Ouvrez les liens en navigation privée avec uniquement votre compte Play Store.",
+        beta_tr3: "Montre associée au compte : vérifiez que votre montre Wear OS est appairée, connectée (Wi-Fi/Bluetooth) et reliée au même compte Google dans le Play Store de la montre.",
+        beta_tr4: "Installer depuis la montre : après les étapes 1 et 2, attendez 1 à 2 minutes, ouvrez le Play Store directement sur votre montre, cherchez « WearOSignal » et installez-la.",
         arch_title: "Détails techniques et sécurité", arch_lead: "Transparence totale sur le fonctionnement, le chiffrement et la conformité Google Play.",
         th_area: "Domaine", th_detail: "Détail technique",
         t1_k: "Protocole Signal", t1_v: "Appareil secondaire associé par QR via libsignal-android 0.94.4 et libsignal-service.",
@@ -427,10 +468,18 @@ adb install -r --no-streaming app\build\outputs\apk\debug\app-debug.apk</code></
         f4_t: "Fotos, figurinhas, GIFs e vídeos", f4_d: "Visualização completa de fotos, figurinhas WebP, GIFs animados (ImageDecoder) e vídeos MP4 em tela cheia.",
         f5_t: "Mensagens temporárias e exclusão sincronizada", f5_d: "Remove automaticamente mensagens expiradas e sincroniza exclusões (Para mim, Para todos e excluir chat) com seu celular.",
         f6_t: "5 idiomas e configurações Wear OS", f6_d: "Português, Espanhol, Inglês, Francês e Italiano automáticos; contatos No Signal / Sem Signal, Bloco, Complicação e desvincular.",
-        beta_title: "Entre na Beta (Wear OS)", beta_lead: "Tem um Samsung Galaxy Watch 4/5/6/7/Ultra ou relógio Wear OS 3+? Acesso aberto imediato para testar o WearOSignal.",
-        beta_s1_t: "1. Entre no grupo de testadores", beta_s1_d: "Acesse o Google Group oficial do WearOSignal com sua conta Google Play e clique em Participar (acesso imediato).",
-        beta_s2_t: "2. Instale pelo Google Play", beta_s2_d: "Logo após entrar no grupo, abra o link oficial de testes do Google Play, aceite ser testador e instale o WearOSignal no relógio.",
-        beta_play_btn: "Abrir no Google Play",
+        beta_title: "Entre na Beta (Wear OS)", beta_lead: "Tem um Samsung Galaxy Watch 4/5/6/7/Ultra ou relógio Wear OS 3+? Siga estes 3 passos em ordem (acesso imediato):",
+        beta_s1_t: "1. Cadastre-se no Google Groups", beta_s1_d: "Acesse o grupo oficial de testadores com a mesma conta Google da Play Store e clique em «Participar do grupo».",
+        beta_b1: "1. Entrar no Google Groups",
+        beta_s2_t: "2. Ative seu acesso na Beta (Web)", beta_s2_d: "Abra o link oficial de testes do Google Play com essa mesma conta e clique em «Tornar-se um testador».",
+        beta_b2: "2. Entrar pela Web",
+        beta_s3_t: "3. Instale no seu relógio", beta_s3_d: "Depois de aceito, abra a página do Google Play no Android (em «Instalar em mais dispositivos» escolha seu relógio) ou busque WearOSignal direto no relógio.",
+        beta_b3_android: "Abrir no Android / Play Store", beta_b3_web: "Link Beta Web",
+        beta_trouble_t: "Não consegue instalar ou seu relógio não aparece? Verifique:",
+        beta_tr1: "Mesma conta Google: confirme que está logado na mesma conta Google no celular, no relógio e no Google Groups.",
+        beta_tr2: "Evite várias contas Google no navegador: ter mais de uma conta logada costuma causar erro «Indisponível» no Google Play. Abra os links em uma aba anônima logado apenas na sua conta da Play Store.",
+        beta_tr3: "Relógio vinculado à conta: verifique se o relógio Wear OS está pareado, conectado (Wi-Fi/Bluetooth) e registrado na mesma conta Google na Play Store do relógio.",
+        beta_tr4: "Instale direto pelo relógio: após os passos 1 e 2, aguarde 1–2 minutos, abra a Play Store diretamente no relógio, busque «WearOSignal» e instale por lá.",
         arch_title: "Detalhes técnicos e segurança", arch_lead: "Transparência total sobre conexão, criptografia e conformidade com o Google Play.",
         th_area: "Área", th_detail: "Detalhe técnico",
         t1_k: "Protocolo Signal", t1_v: "Dispositivo secundário via QR usando libsignal-android 0.94.4 e libsignal-service.",
@@ -459,10 +508,18 @@ adb install -r --no-streaming app\build\outputs\apk\debug\app-debug.apk</code></
         f4_t: "Foto, sticker, GIF e video", f4_d: "Supporto completo per foto, sticker WebP, GIF animate (ImageDecoder) e video MP4 a schermo intero.",
         f5_t: "Messaggi a scomparsa ed eliminazioni sincronizzate", f5_d: "Elimina automaticamente i messaggi scaduti e sincronizza le eliminazioni (Per me, Per tutti, elimina chat) con il telefono.",
         f6_t: "5 lingue e impostazioni Wear OS", f6_d: "Italiano, Inglese, Spagnolo, Francese e Portoghese automatici; contatti Su Signal / Senza Signal, Scheda, Complicazione e scollega.",
-        beta_title: "Unisciti alla Beta (Wear OS)", beta_lead: "Hai un Samsung Galaxy Watch 4/5/6/7/Ultra o un orologio Wear OS 3+? Accesso aperto immediato per provare WearOSignal.",
-        beta_s1_t: "1. Entra nel gruppo tester", beta_s1_d: "Apri il Google Group ufficiale di WearOSignal con il tuo account Google Play e clicca Partecipa (accesso immediato).",
-        beta_s2_t: "2. Installa da Google Play", beta_s2_d: "Subito dopo l'iscrizione al gruppo, apri il link di test Google Play, diventa tester e installa WearOSignal sull'orologio.",
-        beta_play_btn: "Apri su Google Play",
+        beta_title: "Unisciti alla Beta (Wear OS)", beta_lead: "Hai un Samsung Galaxy Watch 4/5/6/7/Ultra o un orologio Wear OS 3+? Segui questi 3 passaggi in ordine (accesso immediato):",
+        beta_s1_t: "1. Iscriviti a Google Groups", beta_s1_d: "Apri il gruppo ufficiale dei tester con lo stesso account Google usato su Google Play e clicca «Partecipa al gruppo».",
+        beta_b1: "1. Entra in Google Groups",
+        beta_s2_t: "2. Attiva l'accesso Beta (Web)", beta_s2_d: "Apri il link di test di Google Play con lo stesso account e clicca «Diventa un tester».",
+        beta_b2: "2. Partecipa dal Web",
+        beta_s3_t: "3. Installa sull'orologio", beta_s3_d: "Una volta iscritto, apri Google Play su Android («Installa su più dispositivi» → scegli l'orologio) oppure cerca WearOSignal direttamente sul Play Store dell'orologio.",
+        beta_b3_android: "Apri su Android / Play Store", beta_b3_web: "Link Beta Web",
+        beta_trouble_t: "Non riesci a installare o l'orologio non compare? Controlla questo:",
+        beta_tr1: "Stesso account Google: assicurati di aver effettuato l'accesso con lo stesso account Google su telefono, orologio e Google Groups.",
+        beta_tr2: "Evita più account Google nel browser: avere più account aperti nel browser causa spesso l'errore «Non disponibile». Apri i link in una scheda in incognito accedendo solo con il tuo account Play Store.",
+        beta_tr3: "Orologio associato all'account: verifica che l'orologio Wear OS sia associato, online (Wi-Fi/Bluetooth) e connesso allo stesso account Google nel Play Store dell'orologio.",
+        beta_tr4: "Installa direttamente dall'orologio: dopo i passaggi 1 e 2, attendi 1–2 minuti, apri il Play Store direttamente sull'orologio, cerca «WearOSignal» e installala da lì.",
         arch_title: "Dettagli tecnici e sicurezza", arch_lead: "Massima trasparenza su connessione, cifratura e conformità Google Play.",
         th_area: "Area", th_detail: "Dettaglio tecnico",
         t1_k: "Protocollo Signal", t1_v: "Dispositivo collegato via QR con libsignal-android 0.94.4 e libsignal-service.",
