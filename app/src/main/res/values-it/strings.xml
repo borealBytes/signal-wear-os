@@ -98,4 +98,12 @@
     <string name="status_screenshots">Sicurezza screenshot</string>
     <string name="status_screenshots_on_desc">Screenshot bloccati (stile Signal)</string>
     <string name="status_screenshots_off_desc">Screenshot consentiti — modalità debug adb/agenti</string>
+  <string name="notif_preview_section">Anteprime notifiche</string>
+  <string name="notif_preview_full">Tutto</string>
+  <string name="notif_preview_who">Chi</string>
+  <string name="notif_preview_text">Testo</string>
+  <string name="notif_preview_none">Nessuno</string>
+  <string name="notif_preview_hint">La redazione della schermata di blocco e le impostazioni per chat possono solo nascondere di più.</string>
+  <string name="pairing_preview">Prova un\'anteprima</string>
+  <string name="status_demo_exit">Esci dalla demo</string>
 </resources>

@@ -98,4 +98,12 @@
     <string name="status_screenshots">Screenshot security</string>
     <string name="status_screenshots_on_desc">Screenshots blocked (Signal-style)</string>
     <string name="status_screenshots_off_desc">Screenshots allowed — debug mode for adb/agents</string>
+  <string name="notif_preview_section">Notification previews</string>
+  <string name="notif_preview_full">All</string>
+  <string name="notif_preview_who">Who</string>
+  <string name="notif_preview_text">Text</string>
+  <string name="notif_preview_none">None</string>
+  <string name="notif_preview_hint">Lock-screen redaction and per-chat switches can only hide more.</string>
+  <string name="pairing_preview">Try a preview</string>
+  <string name="status_demo_exit">Exit demo preview</string>
 </resources>

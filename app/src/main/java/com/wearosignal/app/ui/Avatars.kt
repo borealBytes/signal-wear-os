@@ -54,7 +54,7 @@ private fun initials(name: String): String {
  * one, otherwise a monogram of [name] on the sender colour of [colorKey].
  */
 @Composable
-fun Avatar(name: String, colorKey: String, avatarKey: String?, size: Dp) {
+fun Avatar(name: String, colorKey: String, avatarKey: String?, size: Dp, modifier: Modifier = Modifier) {
   // Keyed on the file timestamp so an avatar fetched by the last poll shows up on recomposition.
   val file = avatarKey?.let { AppDeps.avatars.fileFor(it) }
   val bitmap: ImageBitmap? = remember(file?.path, file?.lastModified()) {
@@ -66,12 +66,12 @@ fun Avatar(name: String, colorKey: String, avatarKey: String?, size: Dp) {
       bitmap = bitmap,
       contentDescription = null,
       contentScale = ContentScale.Crop,
-      modifier = Modifier.size(size).clip(CircleShape)
+      modifier = modifier.then(Modifier.size(size)).clip(CircleShape)
     )
   } else {
     Box(
       contentAlignment = Alignment.Center,
-      modifier = Modifier.size(size).clip(CircleShape).background(senderColor(colorKey))
+      modifier = modifier.then(Modifier.size(size)).clip(CircleShape).background(senderColor(colorKey))
     ) {
       Text(
         text = initials(name),

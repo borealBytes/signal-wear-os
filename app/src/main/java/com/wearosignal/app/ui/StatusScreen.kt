@@ -72,6 +72,7 @@ fun StatusScreen(
   var lockscreenPrivacy by remember { mutableStateOf(account.lockscreenPrivacyEnabled) }
   var mainStyle by remember { mutableStateOf(account.mainButtonStyle) }
   var mainAction by remember { mutableStateOf(account.mainButtonAction) }
+  var notifPreview by remember { mutableStateOf(account.notificationPreview) }
   var screenshotProtection by remember { mutableStateOf(account.screenshotProtectionEnabled) }
   var override by remember { mutableStateOf(account.phoneConnectedOverride) }
   var confirmClearChats by remember { mutableStateOf(false) }
@@ -99,7 +100,7 @@ fun StatusScreen(
             style = MaterialTheme.typography.caption2,
             color = GlassColors.AccentCyan,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 2.dp)
+            modifier = Modifier.padding(top = 2.dp).shotBlur("phone:acct")
           )
           val last = account.lastPollAt
           Text(
@@ -112,6 +113,19 @@ fun StatusScreen(
             color = GlassColors.TextSecondary,
             textAlign = TextAlign.Center
           )
+          if (account.demoModeEnabled) {
+            Chip(
+              label = { Text(stringResource(R.string.status_demo_exit)) },
+              onClick = {
+                scope.launch {
+                  withContext(Dispatchers.IO) { AppDeps.clearAllLocalData(context) }
+                  onUnlinked()
+                }
+              },
+              colors = ChipDefaults.secondaryChipColors(),
+              modifier = Modifier.padding(top = 6.dp)
+            )
+          }
         }
       }
 
@@ -295,6 +309,66 @@ fun StatusScreen(
               }
             }
           }
+        }
+      }
+
+      // ── Notification preview privacy (fork section) ───────────────────────────
+      item {
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+          Text(
+            text = stringResource(R.string.notif_preview_section),
+            style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
+            color = Color.White,
+            textAlign = TextAlign.Center
+          )
+          Spacer(modifier = Modifier.height(6.dp))
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            modifier = Modifier.padding(top = 2.dp)
+          ) {
+            listOf(
+              "full" to R.string.notif_preview_full,
+              "sender" to R.string.notif_preview_who,
+              "body" to R.string.notif_preview_text,
+              "none" to R.string.notif_preview_none
+            ).forEach { (value, labelRes) ->
+              MainButtonPreview(
+                selected = notifPreview == value,
+                onClick = { notifPreview = value; account.notificationPreview = value }
+              ) {
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF10161F))
+                    .border(1.dp, if (notifPreview == value) GlassColors.AccentCyan else Color(0x33FFFFFF), CircleShape)
+                ) {
+                  Text(
+                    text = stringResource(labelRes),
+                    style = MaterialTheme.typography.caption3,
+                    maxLines = 1,
+                    softWrap = false,
+                    color = if (notifPreview == value) GlassColors.AccentCyan else Color.White
+                  )
+                }
+              }
+            }
+          }
+          Text(
+            text = stringResource(R.string.notif_preview_hint),
+            style = MaterialTheme.typography.caption3,
+            color = GlassColors.TextSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 6.dp)
+          )
         }
       }
 

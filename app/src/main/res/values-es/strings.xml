@@ -98,4 +98,12 @@
     <string name="status_screenshots">Seguridad de capturas</string>
     <string name="status_screenshots_on_desc">Capturas bloqueadas (estilo Signal)</string>
     <string name="status_screenshots_off_desc">Capturas permitidas — modo depuración adb/agentes</string>
+  <string name="notif_preview_section">Vistas de notificación</string>
+  <string name="notif_preview_full">Todo</string>
+  <string name="notif_preview_who">Quién</string>
+  <string name="notif_preview_text">Texto</string>
+  <string name="notif_preview_none">Nada</string>
+  <string name="notif_preview_hint">El borrado de pantalla de bloqueo y los ajustes por chat solo pueden ocultar más.</string>
+  <string name="pairing_preview">Probar vista</string>
+  <string name="status_demo_exit">Salir de la demostración</string>
 </resources>

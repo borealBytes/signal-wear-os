@@ -98,4 +98,12 @@
     <string name="status_screenshots">Sécurité des captures</string>
     <string name="status_screenshots_on_desc">Captures bloquées (style Signal)</string>
     <string name="status_screenshots_off_desc">Captures autorisées — mode débogage adb/agents</string>
+  <string name="notif_preview_section">Aperçus des notifications</string>
+  <string name="notif_preview_full">Tout</string>
+  <string name="notif_preview_who">Qui</string>
+  <string name="notif_preview_text">Texte</string>
+  <string name="notif_preview_none">Aucun</string>
+  <string name="notif_preview_hint">L’occultation sur l’écran verrouillé et les réglages par discussion ne peuvent que masquer davantage.</string>
+  <string name="pairing_preview">Essayer un aperçu</string>
+  <string name="status_demo_exit">Quitter la démo</string>
 </resources>

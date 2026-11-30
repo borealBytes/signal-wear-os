@@ -143,11 +143,15 @@ fun ThreadScreen(
   Box(modifier = Modifier.fillMaxSize()) {
     ScalingLazyColumn(state = listState) {
       item {
+        val selfChat = peer == com.wearosignal.app.AppDeps.account.aci?.toString()
         Text(
           text = if (isGroup) "$title 👥" else title,
           style = MaterialTheme.typography.title3,
           textAlign = TextAlign.Center,
-          modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+            .shotBlur(if (selfChat) "ownname:$peer" else "name:$peer")
         )
       }
 
@@ -687,7 +691,13 @@ private fun MessageBubble(
     ) {
       if (isGroup && !fromSelf) {
         if (showSender) {
-          Avatar(name = message.sender, colorKey = message.senderAci, avatarKey = message.senderAci, size = 20.dp)
+          Avatar(
+            name = message.sender,
+            colorKey = message.senderAci,
+            avatarKey = message.senderAci,
+            size = 20.dp,
+            modifier = Modifier.shotBlur("av:${message.senderAci}")
+          )
         } else {
           Box(modifier = Modifier.widthIn(min = 20.dp)) {} // keep bubbles of a run aligned
         }
@@ -699,7 +709,7 @@ private fun MessageBubble(
             text = message.sender,
             style = MaterialTheme.typography.caption3,
             color = senderColor(message.senderAci),
-            modifier = Modifier.padding(start = 6.dp, bottom = 1.dp)
+            modifier = Modifier.padding(start = 6.dp, bottom = 1.dp).shotBlur("name:${message.senderAci}")
           )
         }
         Column(
@@ -709,6 +719,7 @@ private fun MessageBubble(
             .background(if (fromSelf) MaterialTheme.colors.primary else INCOMING_BUBBLE)
             .combinedClickable(onClick = {}, onLongClick = onLongPress)
             .padding(horizontal = 8.dp, vertical = 5.dp)
+            .shotBlur(if (message.fromSelf) "own:${message.sentAt}" else "attach:${message.sentAt}")
         ) {
           val contentColor = if (fromSelf) MaterialTheme.colors.onPrimary else Color.White
           if (message.attachmentType != null) {
@@ -724,7 +735,9 @@ private fun MessageBubble(
               text = message.body,
               style = MaterialTheme.typography.body2,
               color = contentColor,
-              modifier = Modifier.align(Alignment.Start)
+              modifier = Modifier
+                .align(Alignment.Start)
+                .shotBlur(if (message.fromSelf) "own:${message.sentAt}" else "body:${message.sentAt}")
             )
           }
           Row(verticalAlignment = Alignment.CenterVertically) {

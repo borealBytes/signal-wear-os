@@ -153,8 +153,8 @@ fun ComposeScreen(onPick: (ContactDirectory.Entry) -> Unit) {
       items(entries.size) { i ->
         val entry = entries[i]
         Chip(
-          label = { Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-          secondaryLabel = { Text(entry.e164, maxLines = 1) },
+          label = { Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.shotBlur("name:c$i")) },
+          secondaryLabel = { Text(entry.e164, maxLines = 1, modifier = Modifier.shotBlur("phone:c$i")) },
           onClick = { onPick(entry) },
           colors = ChipDefaults.primaryChipColors(),
           modifier = Modifier.fillMaxWidth()
@@ -184,13 +184,15 @@ fun ComposeScreen(onPick: (ContactDirectory.Entry) -> Unit) {
             style = MaterialTheme.typography.caption1,
             color = Color(0xFF9E9E9E),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.shotBlur("name:n$i")
           )
           Text(
             text = contact.e164,
             style = MaterialTheme.typography.caption3,
             color = Color(0xFF6E6E6E),
-            maxLines = 1
+            maxLines = 1,
+            modifier = Modifier.shotBlur("phone:n$i")
           )
         }
       }

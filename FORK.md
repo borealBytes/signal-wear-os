@@ -54,3 +54,19 @@ export GRADLE_USER_HOME=/run/media/clay/dev/hermes-wearos-worktrees/devkit/gradl
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
 ./gradlew :app:assembleRelease    # → app/build/outputs/apk/release/app-release.apk
 ```
+
+## Screenshot pipeline (swo.3)
+
+`scripts/swo-shot.sh <name> [--all]` — adb broadcast to the debug-only `DevShotReceiver`:
+PixelCopy of the live window → mosaic every region the UI registered via `Modifier.shotBlur(id)`
+(id classes: `name:` `prev:` `body:` `av:` `attach:` `phone:` blurred by default; `own:` `ownname:`
+`ownprev:` only with `--all`) → inscribed-circle mask (corners alpha-0, the hermes circle-shot
+doctrine) → PNG written under the app's external `files/shots/` and pulled. The mosaic is
+area-average downsample + nearest upsample: pixel destruction, not an overlay — a shipped PNG
+cannot be unblurred. Requirements: app foreground + Settings → Screenshot security OFF.
+
+## Notification preview privacy (swo.3)
+
+Settings pill row: **All** (sender+preview) / **Who** (sender only) / **Text** (preview only) /
+**None** (generic; the system timestamp always shows). Per-chat sender/preview switches and
+lock-screen redaction can only hide more, never less.

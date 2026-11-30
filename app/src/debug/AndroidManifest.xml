@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Debug-only screenshot tool: adb broadcast → mosaicked, circle-masked PNG.
+             exported=true is required: Android 14+ silently drops adb-shell broadcasts
+             addressed at non-exported components (hermes DevAskReceiver precedent). -->
+        <receiver
+            android:name=".debug.DevShotReceiver"
+            android:exported="true" />
+    </application>
+</manifest>

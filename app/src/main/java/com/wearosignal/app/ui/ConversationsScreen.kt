@@ -135,6 +135,7 @@ fun ConversationsScreen(
         items(conversations.size) { i ->
           val conversation = conversations[i]
           val isPinned = conversation.peer in pinnedPeers
+          val isSelfRow = conversation.peer == com.wearosignal.app.AppDeps.account.aci?.toString()
           Column(
             modifier = Modifier
               .fillMaxWidth()
@@ -155,7 +156,8 @@ fun ConversationsScreen(
                 name = conversation.title,
                 colorKey = conversation.peer,
                 avatarKey = conversation.peer,
-                size = 34.dp
+                size = 34.dp,
+                modifier = Modifier.shotBlur("av:${conversation.peer}", active = !isSelfRow)
               )
               Column(modifier = Modifier.padding(start = 8.dp).weight(1f)) {
                 Row(
@@ -170,7 +172,8 @@ fun ConversationsScreen(
                     color = Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    modifier = if (isSelfRow) Modifier.weight(1f)
+                    else Modifier.weight(1f).shotBlur("name:${conversation.peer}")
                   )
                   Text(
                     text = formatShortAge(conversation.lastAt),
@@ -189,7 +192,8 @@ fun ConversationsScreen(
                   color = Color(0xFFD6E0F5),
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
-                  modifier = Modifier.padding(top = 1.dp)
+                  modifier = if (isSelfRow) Modifier.padding(top = 1.dp).shotBlur("ownprev:${conversation.peer}")
+                  else Modifier.padding(top = 1.dp).shotBlur("prev:${conversation.peer}")
                 )
               }
             }

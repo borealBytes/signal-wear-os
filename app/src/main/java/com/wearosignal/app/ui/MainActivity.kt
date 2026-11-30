@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun applyScreenshotProtection() {
+    com.wearosignal.app.ui.ShotBlur.attach(window)
     if (AppDeps.account.screenshotProtectionEnabled) {
       window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
     } else {
@@ -78,6 +79,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun WearSignalNavHost() {
   val navController: NavHostController = rememberSwipeDismissableNavController()
+  // Blur regions are window-coordinate snapshots; what leaves the screen must leave the
+  // registry, or recycled composables would blur whatever the next screen renders there.
+  // New screens re-register on their first layout pass (onGloballyPositioned fires on attach).
+  DisposableEffect(navController) {
+    val listener = androidx.navigation.NavController.OnDestinationChangedListener { _, _, _ ->
+      ShotBlur.regions.clear()
+    }
+    navController.addOnDestinationChangedListener(listener)
+    onDispose { navController.removeOnDestinationChangedListener(listener) }
+  }
   val startDestination = if (AppDeps.account.isLinked) "conversations" else "pairing"
   val scope = rememberCoroutineScope()
 
@@ -110,7 +121,7 @@ fun WearSignalNavHost() {
   val lifecycleOwner = LocalLifecycleOwner.current
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
-      if (event == Lifecycle.Event.ON_RESUME && AppDeps.account.isLinked) {
+      if (event == Lifecycle.Event.ON_RESUME && AppDeps.account.isLinked && !AppDeps.account.demoModeEnabled) {
         scope.launch {
           val purged = withContext(Dispatchers.IO) { AppDeps.messages.purgeExpired() }
           if (purged > 0) pollCount++
@@ -158,7 +169,7 @@ fun WearSignalNavHost() {
       var pinnedPeers by remember { mutableStateOf(AppDeps.account.pinnedPeers) }
       // Auto-sync silently once when opening the home screen so active chats stay fresh.
       LaunchedEffect(Unit) {
-        if (AppDeps.account.isLinked && !polling) {
+        if (AppDeps.account.isLinked && !polling && !AppDeps.account.demoModeEnabled) {
           pollNow()
         }
       }
@@ -213,7 +224,7 @@ fun WearSignalNavHost() {
       val context = LocalContext.current
       // Auto-refresh when entering any chat so new messages & disappearing timers update immediately.
       LaunchedEffect(conversation.peer) {
-        if (AppDeps.account.isLinked && !polling) {
+        if (AppDeps.account.isLinked && !polling && !AppDeps.account.demoModeEnabled) {
           pollNow()
         }
       }

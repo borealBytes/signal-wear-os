@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -20,11 +21,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Button
+import androidx.wear.compose.material.Chip
+import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
+import com.wearosignal.app.AppDeps
 import com.wearosignal.app.R
 import com.wearosignal.app.link.LinkingViewModel
+import com.wearosignal.app.messages.DemoData
 
 /**
  * Shows the provisioning QR for the phone's Signal app to scan
@@ -44,16 +49,28 @@ fun PairingScreen(viewModel: LinkingViewModel, onLinked: () -> Unit) {
         val qrSizeDp = 150.dp
         val sizePx = with(LocalDensity.current) { qrSizeDp.roundToPx() }
         val qrBitmap = remember(s.url, sizePx) { QrCode.bitmap(s.url, sizePx) }
-        Box(
-          modifier = Modifier
-            .size(qrSizeDp + 8.dp)
-            .background(Color.White),
-          contentAlignment = Alignment.Center
-        ) {
-          Image(
-            bitmap = qrBitmap.asImageBitmap(),
-            contentDescription = stringResource(R.string.pairing_qr_description),
-            modifier = Modifier.size(qrSizeDp)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Box(
+            modifier = Modifier
+              .size(qrSizeDp + 8.dp)
+              .background(Color.White),
+            contentAlignment = Alignment.Center
+          ) {
+            Image(
+              bitmap = qrBitmap.asImageBitmap(),
+              contentDescription = stringResource(R.string.pairing_qr_description),
+              modifier = Modifier.size(qrSizeDp)
+            )
+          }
+          // Try before you link: seed a fictional account and browse the whole app (DemoData).
+          Chip(
+            label = { Text(stringResource(R.string.pairing_preview)) },
+            onClick = {
+              DemoData.seed(AppDeps.context)
+              onLinked()
+            },
+            colors = ChipDefaults.secondaryChipColors(),
+            modifier = Modifier.padding(top = 10.dp)
           )
         }
       }

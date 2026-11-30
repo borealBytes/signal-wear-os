@@ -64,8 +64,9 @@ class NotificationPresenter(private val context: Context) {
         val fullTitle = message.groupId
           ?.let { groupId -> GroupStateResolver.cachedTitle(groupId)?.let { "$sender @ $it" } ?: "$sender (group)" }
           ?: sender
-        val showSender = AppDeps.account.showSenderForChat(message.peer)
-        val showMessage = AppDeps.account.showMessageForChat(message.peer)
+        val level = AppDeps.account.notificationPreview
+        val showSender = AppDeps.account.showSenderForChat(message.peer) && (level == "full" || level == "sender")
+        val showMessage = AppDeps.account.showMessageForChat(message.peer) && (level == "full" || level == "body")
         val displayTitle = if (showSender) fullTitle else context.getString(R.string.app_name)
         val displayBody = if (showMessage) {
           message.body.ifEmpty { attachmentPlaceholder(message.attachmentType) }

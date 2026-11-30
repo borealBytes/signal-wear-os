@@ -112,6 +112,21 @@ class AccountStore(context: Context) {
     get() = prefs.getBoolean("lockscreen_privacy_enabled", true)
     set(value) = prefs.edit { putBoolean("lockscreen_privacy_enabled", value) }
 
+  /**
+   * How much an incoming-message notification reveals:
+   * 'full' = sender + preview; 'sender' = sender name, generic body; 'body' = generic title,
+   * preview; 'none' = generic both (the system timestamp always shows). The per-chat sender /
+   * preview switches can only REDUCE this further.
+   */
+  var notificationPreview: String
+    get() = prefs.getString("notif_preview", "full")?.takeIf { it in NOTIF_LEVELS } ?: "full"
+    set(value) = prefs.edit { putString("notif_preview", value) }
+
+  /** True while the app runs on seeded demo data instead of a linked account (see DemoData). */
+  var demoModeEnabled: Boolean
+    get() = prefs.getBoolean("demo_mode", false)
+    set(value) = prefs.edit { putBoolean("demo_mode", value) }
+
   /** User-customizable 9 favorite emojis for the quick emoji bar. */
   var favoriteEmojis: List<String>
     get() {
@@ -214,6 +229,7 @@ class AccountStore(context: Context) {
     const val MAX_PINNED_CHATS = 3
     val MAIN_BUTTON_STYLES = setOf("orb", "glass")
     val MAIN_BUTTON_ACTIONS = setOf("settings", "compose", "poll")
+    val NOTIF_LEVELS = setOf("full", "sender", "body", "none")
     val DEFAULT_FAVORITE_EMOJIS = listOf("👍", "❤️", "😂", "😊", "🙏", "👌", "🔥", "😢", "🎉")
     val DEFAULT_QUICK_REPLIES = listOf("Ok 👍", "Ya voy", "En un momento", "Gracias", "Te llamo luego")
   }
