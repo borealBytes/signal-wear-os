@@ -114,4 +114,16 @@
     <string name="orb_position_center">Center</string>
     <string name="orb_position_right">Right</string>
     <string name="orb_hold_hint">Hold the orb for the button planets</string>
+  <string name="numberpad_hint">Include + and country code</string>
+  <string name="compose_by_number">Add by phone number</string>
+  <string name="compose_search_hint">Search people</string>
+  <string name="compose_by_username">Add by username</string>
+  <string name="username_title">Signal username</string>
+  <string name="username_hint">name or name.12</string>
+  <string name="username_not_found">No Signal user %1$s</string>
+  <string name="username_invalid">Invalid username format</string>
+  <string name="orb_call">Call</string>
+  <string name="call_calling">Calling %1$s\u2026</string>
+  <string name="call_engine_soon">Voice engine lands in the next build \u2014 the dial itself is already armed.</string>
+  <string name="call_end">End</string>
 </resources>

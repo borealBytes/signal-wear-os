@@ -4,9 +4,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.wear.compose.material.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -14,9 +19,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,11 +45,13 @@ import kotlinx.coroutines.withContext
 
 /**
  * Pick a Signal contact to start a new conversation with.
+ * A search box filters the synced directory live (swo.13 — "search users you already have"),
+ * and an add-by-number row opens the CDSI-backed keypad for people not in the directory.
  * Shows Signal-registered contacts first ("On Signal"), followed by a dimmed "Not on Signal"
  * section so the user clearly sees which watch contacts are reachable on Signal.
  */
 @Composable
-fun ComposeScreen(onPick: (ContactDirectory.Entry) -> Unit) {
+fun ComposeScreen(onPick: (ContactDirectory.Entry) -> Unit, onAddNumber: () -> Unit, onAddUsername: () -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val listState = rememberScalingLazyListState()
@@ -49,6 +59,12 @@ fun ComposeScreen(onPick: (ContactDirectory.Entry) -> Unit) {
   var nonSignal by remember { mutableStateOf(emptyList<ContactReader.DeviceContact>()) }
   var status by remember { mutableStateOf<String?>(null) }
   var refreshing by remember { mutableStateOf(false) }
+  var query by remember { mutableStateOf("") }
+
+  fun matchesName(name: String, number: String) =
+    query.isBlank() || name.contains(query, ignoreCase = true) || number.contains(query)
+  val shownEntries = entries.filter { matchesName(it.name, it.e164) }
+  val shownNonSignal = nonSignal.filter { matchesName(it.name, it.e164) }
 
   suspend fun reloadLists() {
     val signalEntries = withContext(Dispatchers.IO) { ContactDirectory.all() }
@@ -117,6 +133,64 @@ fun ComposeScreen(onPick: (ContactDirectory.Entry) -> Unit) {
       )
     }
     item {
+      BasicTextField(
+        value = query,
+        onValueChange = { query = it.trimEnd() },
+        singleLine = true,
+        cursorBrush = SolidColor(MaterialTheme.colors.primary),
+        textStyle = MaterialTheme.typography.body2.copy(color = MaterialTheme.colors.onSurface),
+        decorationBox = { inner ->
+          Box(
+            contentAlignment = Alignment.CenterStart,
+            modifier = Modifier
+              .fillMaxWidth()
+              .background(Color(0xFF141A24), RoundedCornerShape(18.dp))
+              .padding(horizontal = 14.dp, vertical = 9.dp)
+          ) {
+            if (query.isEmpty()) {
+              Text(
+                stringResource(R.string.compose_search_hint),
+                style = MaterialTheme.typography.body2,
+                color = Color(0xFF6E7B94)
+              )
+            }
+            inner()
+          }
+        },
+        modifier = Modifier.fillMaxWidth().shotBlur("search")
+      )
+    }
+    item {
+      Chip(
+        label = { Text(stringResource(R.string.compose_by_number)) },
+        onClick = { onAddNumber() },
+        colors = ChipDefaults.primaryChipColors(),
+        icon = {
+          Icon(
+            painterResource(R.drawable.ic_person_add),
+            contentDescription = null,
+            tint = MaterialTheme.colors.primary
+          )
+        },
+        modifier = Modifier.fillMaxWidth().shotBlur("bynumber")
+      )
+    }
+    item {
+      Chip(
+        label = { Text(stringResource(R.string.compose_by_username)) },
+        onClick = { onAddUsername() },
+        colors = ChipDefaults.secondaryChipColors(),
+        icon = {
+          Icon(
+            painterResource(R.drawable.ic_at),
+            contentDescription = null,
+            tint = MaterialTheme.colors.primary
+          )
+        },
+        modifier = Modifier.fillMaxWidth().shotBlur("byname")
+      )
+    }
+    item {
       Chip(
         label = {
           Text(
@@ -140,7 +214,7 @@ fun ComposeScreen(onPick: (ContactDirectory.Entry) -> Unit) {
       }
     }
 
-    if (entries.isNotEmpty()) {
+    if (shownEntries.isNotEmpty()) {
       item {
         Text(
           text = stringResource(R.string.compose_on_signal),
@@ -150,8 +224,8 @@ fun ComposeScreen(onPick: (ContactDirectory.Entry) -> Unit) {
           modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)
         )
       }
-      items(entries.size) { i ->
-        val entry = entries[i]
+      items(shownEntries.size) { i ->
+        val entry = shownEntries[i]
         Chip(
           label = { Text(entry.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.shotBlur("name:c$i")) },
           secondaryLabel = { Text(entry.e164, maxLines = 1, modifier = Modifier.shotBlur("phone:c$i")) },
@@ -162,7 +236,7 @@ fun ComposeScreen(onPick: (ContactDirectory.Entry) -> Unit) {
       }
     }
 
-    if (nonSignal.isNotEmpty()) {
+    if (shownNonSignal.isNotEmpty()) {
       item {
         Text(
           text = stringResource(R.string.compose_without_signal),
@@ -172,8 +246,8 @@ fun ComposeScreen(onPick: (ContactDirectory.Entry) -> Unit) {
           modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)
         )
       }
-      items(nonSignal.size) { i ->
-        val contact = nonSignal[i]
+      items(shownNonSignal.size) { i ->
+        val contact = shownNonSignal[i]
         Column(
           modifier = Modifier
             .fillMaxWidth()

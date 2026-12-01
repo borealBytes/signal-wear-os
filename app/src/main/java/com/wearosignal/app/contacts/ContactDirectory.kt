@@ -89,6 +89,83 @@ object ContactDirectory {
     }
   }
 
+  /** Outcome of resolving a single typed phone number against CDSI. */
+  sealed interface LookupResult {
+    data class Found(val entry: Entry) : LookupResult
+    object NotRegistered : LookupResult
+    data class RateLimited(val retryAfterSeconds: Int) : LookupResult
+    data class Failure(val message: String) : LookupResult
+  }
+
+  /**
+   * Resolve one E.164 the user typed (add-person-by-number, swo.13). Same CDSI call the
+   * directory refresh makes, but the result is UPSERTED rather than rewriting the table —
+   * a hand-typed lookup must never clear the bulk directory cache.
+   */
+  fun lookupNumber(e164: String): LookupResult {
+    if (!AppDeps.account.isLinked) return LookupResult.Failure("Not linked")
+    val webSocket = AppDeps.net.authWebSocket
+    return try {
+      webSocket.connect()
+      val result = AppDeps.net.cdsApi.getRegisteredUsers(
+        previousE164s = emptySet(),
+        newE164s = setOf(e164),
+        serviceIds = knownProfileKeys(),
+        token = Optional.empty(),
+        timeoutMs = 20_000,
+        libsignalNetwork = AppDeps.net.libsignalNetwork
+      ) { }
+      when (result) {
+        is NetworkResult.Success -> {
+          val item = result.result.results[e164]
+            ?: return LookupResult.NotRegistered
+          val aci = item.aci.orElse(null)
+          val serviceId = aci ?: item.pni ?: return LookupResult.NotRegistered
+          val name = directoryNameFor(e164) ?: e164
+          val db = AppDeps.database.writableDatabase
+          val previous = previousTargetFor(db, e164)
+          upsert(db, e164, serviceId.toString(), aci?.toString(), name)
+          if (aci != null && previous != null && previous != aci.toString() && previous.startsWith("PNI:")) {
+            if (AppDeps.messages.mergePniIntoAci(previous, aci.toString())) {
+              Log.i(TAG, "Merged PNI conversation into ACI thread of ${aci.toString().take(8)} after number lookup")
+            }
+          }
+          LookupResult.Found(Entry(name, e164, serviceId.toString()))
+        }
+
+        is NetworkResult.StatusCodeError -> when (val e = result.exception) {
+          is CdsiResourceExhaustedException -> LookupResult.RateLimited(e.retryAfterSeconds)
+          else -> LookupResult.Failure("Lookup failed (${result.code})")
+        }
+
+        else -> LookupResult.Failure("Lookup failed")
+      }
+    } catch (t: Throwable) {
+      Log.w(TAG, "Number lookup failed", t)
+      LookupResult.Failure(t.message ?: "Lookup failed")
+    } finally {
+      webSocket.disconnect()
+    }
+  }
+
+  /** Label an ACI discovered by username search so its thread carries the @name. */
+  fun noteUsername(aci: String, username: String) {
+    AppDeps.database.writableDatabase.execSQL(
+      "INSERT INTO contacts (aci, name, fetched_at) VALUES (?, ?, 0) " +
+        "ON CONFLICT(aci) DO UPDATE SET name = COALESCE(contacts.name, excluded.name)",
+      arrayOf(aci, "@" + username)
+    )
+  }
+
+  private fun directoryNameFor(e164: String): String? =
+    AppDeps.database.readableDatabase
+      .rawQuery("SELECT name FROM directory WHERE e164 = ?", arrayOf(e164))
+      .use { c -> if (c.moveToNext()) c.getString(0) else null }
+
+  private fun previousTargetFor(db: SQLiteDatabase, e164: String): String? =
+    db.rawQuery("SELECT aci FROM directory WHERE e164 = ?", arrayOf(e164))
+      .use { c -> if (c.moveToNext()) c.getString(0) else null }
+
   /** ACI → profile key for everyone we've stored a profile key for (harvested from their messages). */
   private fun knownProfileKeys(): Map<ServiceId, ProfileKey> {
     val keys = mutableMapOf<ServiceId, ProfileKey>()

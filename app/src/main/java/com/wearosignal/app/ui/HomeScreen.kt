@@ -67,6 +67,7 @@ fun HomeScreen(
   onOpenTalk: () -> Unit,
   onOpenSettings: () -> Unit,
   onNewConversation: () -> Unit,
+  onCallFromThread: () -> Unit,
   listPage: @Composable () -> Unit,
   threadPage: @Composable () -> Unit
 ) {
@@ -109,7 +110,8 @@ fun HomeScreen(
       onOpenSettings = onOpenSettings,
       onOpenKeyboard = onOpenKeyboard,
       onOpenTalk = onOpenTalk,
-      onNewConversation = onNewConversation
+      onNewConversation = onNewConversation,
+      onCallFromThread = onCallFromThread
     )
   }
 }
@@ -130,7 +132,8 @@ private fun HomeOrb(
   onOpenSettings: () -> Unit,
   onOpenKeyboard: () -> Unit,
   onOpenTalk: () -> Unit,
-  onNewConversation: () -> Unit
+  onNewConversation: () -> Unit,
+  onCallFromThread: () -> Unit
 ) {
   var expanded by remember { mutableStateOf(false) }
   // The list page leads with FIND PEOPLE: a fresh watch has no threads (history lives on
@@ -145,14 +148,20 @@ private fun HomeOrb(
   val tap: () -> Unit = { if (expanded) expanded = false else fire() }
   val toggle: () -> Unit = { expanded = !expanded }
 
-  val planets = listOf(
+  val planets = if (isThread) listOf(
+    Planet(R.drawable.ic_settings, R.string.conversations_settings, onOpenSettings),
+    Planet(R.drawable.ic_mic, R.string.main_button_action_talk, onOpenTalk),
+    // The thread fan grows a CALL planet (swo.13, owner ruling): hold-armed dial lives on
+    // the list cards; the orb's planet is for the person you are already looking at.
+    Planet(R.drawable.ic_call, R.string.orb_call, onCallFromThread)
+  ) else listOf(
     Planet(R.drawable.ic_settings, R.string.conversations_settings, onOpenSettings),
     Planet(R.drawable.ic_mic, R.string.main_button_action_talk, onOpenTalk)
   )
   val angles = when (orbPosition) {
-    "bottom-left" -> listOf(100.0, 45.0)
-    "bottom-right" -> listOf(135.0, 80.0)
-    else -> listOf(130.0, 50.0)
+    "bottom-left" -> if (isThread) listOf(118.0, 80.0, 42.0) else listOf(100.0, 45.0)
+    "bottom-right" -> if (isThread) listOf(138.0, 100.0, 62.0) else listOf(135.0, 80.0)
+    else -> if (isThread) listOf(138.0, 90.0, 42.0) else listOf(130.0, 50.0)
   }
   val orbit = 54.dp
   val planetSize = 34.dp

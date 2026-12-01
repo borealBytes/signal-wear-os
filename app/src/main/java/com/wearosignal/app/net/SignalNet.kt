@@ -112,6 +112,9 @@ class SignalNet(context: Context, private val account: AccountStore) {
   val keysApi: KeysApi by lazy { KeysApi(authWebSocket, unauthWebSocket) }
 
   val cdsApi: CdsApi by lazy { CdsApi(authWebSocket) }
+  val udsApi: org.whispersystems.signalservice.api.username.UdsApi by lazy {
+    org.whispersystems.signalservice.api.username.UdsApi(unauthWebSocket)
+  }
 
   val authPushServiceSocket: PushServiceSocket by lazy {
     PushServiceSocket(configuration, credentialsProvider, BuildConfig.SIGNAL_AGENT, false)

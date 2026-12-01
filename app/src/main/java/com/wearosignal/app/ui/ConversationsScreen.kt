@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,12 +68,16 @@ fun ConversationsScreen(
   onLoadMore: () -> Unit,
   onOpen: (ConversationRow) -> Unit,
   onTogglePin: (ConversationRow) -> Boolean,
-  onDeleteConversation: (ConversationRow) -> Unit
+  onDeleteConversation: (ConversationRow) -> Unit,
+  onCall: (ConversationRow) -> Unit
 ) {
   val listState = rememberScalingLazyListState()
   var selectedForMenu by remember { mutableStateOf<ConversationRow?>(null) }
   var confirmDelete by remember { mutableStateOf(false) }
   var pinLimitNotice by remember { mutableStateOf(false) }
+  // 'Hold to call' feedback for too-short taps on the call key (buttons never silent).
+  var callHint by remember { mutableStateOf<String?>(null) }
+  LaunchedEffect(callHint) { if (callHint != null) { delay(1500); callHint = null } }
 
   Box(
     modifier = Modifier
@@ -131,6 +136,18 @@ fun ConversationsScreen(
             text = "⚠ $pollStatus",
             style = MaterialTheme.typography.caption3,
             color = Color(0xFFFFAB91),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+          )
+        }
+      }
+
+      callHint?.let { hint ->
+        item {
+          Text(
+            text = "\uD83D\uDC46 $hint",
+            style = MaterialTheme.typography.caption3,
+            color = GlassColors.AccentCyan,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
           )
@@ -197,6 +214,13 @@ fun ConversationsScreen(
                     color = GlassColors.AccentCyan,
                     modifier = Modifier.padding(start = 4.dp)
                   )
+                  if (!isSelfRow && !conversation.isGroup) {
+                    CallHoldButton(
+                      onCall = { onCall(conversation) },
+                      onTooShort = { callHint = "Hold to call" },
+                      modifier = Modifier.padding(start = 6.dp)
+                    )
+                  }
                 }
                 Text(
                   text = if (conversation.isGroup || conversation.lastFromSelf) {

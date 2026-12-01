@@ -125,6 +125,7 @@ fun WearSignalNavHost() {
   // Selected conversation is held here instead of a route argument: peers are
   // base64 group ids ('/', '=') that don't survive route parsing.
   var openConversation by remember { mutableStateOf<ConversationRow?>(null) }
+  var callTarget by remember { mutableStateOf<Pair<String, String>?>(null) } // peer to title
   var polling by remember { mutableStateOf(false) }
   var pollCount by remember { mutableIntStateOf(0) } // bumped after each poll so screens reload
   var pollStatus by remember { mutableStateOf<String?>(null) } // error text when the last poll failed
@@ -333,6 +334,12 @@ fun WearSignalNavHost() {
           } else navController.navigate("compose")
         },
         onNewConversation = { navController.navigate("compose") },
+        onCallFromThread = {
+          openConversation?.let { row ->
+            callTarget = row.peer to row.title
+            navController.navigate("call")
+          }
+        },
         listPage = {
           ConversationsScreen(
             conversations = conversations.take(limit),
@@ -360,6 +367,10 @@ fun WearSignalNavHost() {
                 pollCount++
                 Glanceables.requestUpdate(context)
               }
+            },
+            onCall = { row ->
+              callTarget = row.peer to row.title
+              navController.navigate("call")
             }
           )
         },
@@ -447,7 +458,44 @@ fun WearSignalNavHost() {
           }
         }
       )
-      ComposeScreen(onPick = { entry -> send(entry.serviceId, false, entry.name) })
+      ComposeScreen(
+        onPick = { entry -> send(entry.serviceId, false, entry.name) },
+        onAddNumber = { navController.navigate("numberpad") },
+        onAddUsername = { navController.navigate("username") }
+      )
+    }
+    composable("username") {
+      val send = rememberSendLauncher(
+        onSent = { navController.popBackStack() },
+        onFallback = { p, g, l ->
+          openType(InputRequest.Reply(p, g, l)) { t ->
+            scope.launch { withContext(Dispatchers.IO) { MessageSender.send(p, g, t) } }
+          }
+        }
+      )
+      UsernameScreen(
+        onPick = { entry -> send(entry.serviceId, false, entry.name) },
+        onCancel = { navController.popBackStack() }
+      )
+    }
+    composable("call") {
+      val target = callTarget
+      if (target == null) {
+        LaunchedEffect(Unit) { navController.popBackStack() }
+      } else {
+        CallScreen(title = target.second, onEnd = { navController.popBackStack() })
+      }
+    }
+    composable("numberpad") {
+      val send = rememberSendLauncher(
+        onSent = { navController.popBackStack() },
+        onFallback = { p, g, l ->
+          openType(InputRequest.Reply(p, g, l)) { t ->
+            scope.launch { withContext(Dispatchers.IO) { MessageSender.send(p, g, t) } }
+          }
+        }
+      )
+      NumberPadScreen(onPick = { entry -> send(entry.serviceId, false, entry.name) })
     }
     composable("type") {
       val req = inputReq
