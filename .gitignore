@@ -6,6 +6,6 @@ local.properties
 .kotlin/
 captures/
 keystore/
-docs/
+# fork decision: docs/ (screenshots, notes) is versioned — upstream ignored it
 *.apk
 *.aab

@@ -106,13 +106,26 @@ while the watch shows the pairing screen has been the reliable path in our runs.
 
 <img src="docs/screenshots/12-pairing.png" alt="Pairing" width="180" />
 
-### 8 · Settings stack
+### 8 · Settings — the regular cards, top to bottom
 
-Status (identity, link health, screenshot-protection toggle, unlink), Storage, App lock,
-reaction-favourite palette (nine editable slots), voice/typing preferences — one scrolling page,
-gear-orb access from anywhere.
+One scrolling page (gear orb on any home surface, gear fan-arm in any thread), in order:
 
-<img src="docs/screenshots/13-settings-status.png" alt="Status" width="180" /> <img src="docs/screenshots/15-app-lock-card.png" alt="App lock card" width="180" />
+| Card | What it holds |
+|---|---|
+| **Status** | Identity + link health (`Not linked` / poll state), manual check, unlink entry point |
+| **Storage** | Live usage bars per bucket vs effective caps, all steppers, `Total cap` governor, **Reclaim space now** ([§5](#5--settings--storage--per-type-caps-with-a-global-governor)) |
+| **App lock** | Set / Change / Remove PIN + keypad ([§1](#1--lock--optional-pin-like-signal-on-phones)) |
+| **Notifications** | Watch-side notifications on/off — off means the phone forwards nothing to the watch |
+| **Read receipts** | Watch marks reads locally; sync to contacts rides the phone setting |
+| **Private lock** | System App-Lock integration — hides name & message behind the watch's own lock |
+| **Screenshot security** | `FLAG_SECURE` toggle (on by default; off only for demo captures) |
+| **Main button** | Orb style (glass/orb), tap action, and Left/Center/Right position |
+| **Notification previews** | Per-message redaction: **All** · **Who** · **Text** · **None** (system timestamp always shows) |
+| **Danger zone** | `Clear all chats` (messages only, keeps the link) and `Unlink watch` (double-confirm, wipes keys/DB/media) |
+
+Reaction favourite slots (the dial's nine) are edited from the dial itself via `+`, not a settings card.
+
+<img src="docs/screenshots/13-settings-status.png" alt="Settings top" width="180" /> <img src="docs/screenshots/15-app-lock-card.png" alt="App lock card" width="180" /> <img src="docs/screenshots/19-privacy.png" alt="Privacy cards" width="180" /> <img src="docs/screenshots/20-main-button.png" alt="Main button" width="180" /> <img src="docs/screenshots/21-notification-previews.png" alt="Notification previews" width="180" /> <img src="docs/screenshots/22-danger-zone.png" alt="Danger zone" width="180" />
 
 ---
 
