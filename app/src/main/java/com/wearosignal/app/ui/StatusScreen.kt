@@ -71,7 +71,6 @@ fun StatusScreen(
   var readReceipts by remember { mutableStateOf(account.sendReadReceipts) }
   var lockscreenPrivacy by remember { mutableStateOf(account.lockscreenPrivacyEnabled) }
   var mainStyle by remember { mutableStateOf(account.mainButtonStyle) }
-  var mainAction by remember { mutableStateOf(account.mainButtonAction) }
   var mainPosition by remember { mutableStateOf(account.orbPosition) }
   var notifPreview by remember { mutableStateOf(account.notificationPreview) }
   var screenshotProtection by remember { mutableStateOf(account.screenshotProtectionEnabled) }
@@ -274,43 +273,7 @@ fun StatusScreen(
               OrbButton(glyphRes = R.drawable.ic_settings, contentDescription = null, onTap = { mainStyle = "orb"; account.mainButtonStyle = "orb" }, diameter = 38.dp)
             }
           }
-          Spacer(modifier = Modifier.height(8.dp))
-          Text(
-            text = stringResource(R.string.main_button_action),
-            style = MaterialTheme.typography.caption3,
-            color = GlassColors.TextSecondary
-          )
-          Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-            modifier = Modifier.padding(top = 4.dp)
-          ) {
-            listOf(
-              "settings" to R.drawable.ic_settings,
-              "talk" to R.drawable.ic_mic,
-              "keyboard" to R.drawable.ic_keyboard,
-              "poll" to R.drawable.ic_refresh
-            ).forEach { (value, glyph) ->
-              MainButtonPreview(
-                selected = mainAction == value,
-                onClick = { mainAction = value; account.mainButtonAction = value }
-              ) {
-                Box(
-                  contentAlignment = Alignment.Center,
-                  modifier = Modifier
-                    .size(38.dp)
-                    .then(
-                      if (mainStyle == "orb") Modifier
-                        .clip(CircleShape)
-                        .background(Color(0xFF0D1117))
-                        .border(1.dp, Color(0x33FFFFFF), CircleShape)
-                      else Modifier.liquidGlassSurface(shape = CircleShape)
-                    )
-                ) {
-                  Icon(painterResource(glyph), null, tint = Color.White, modifier = Modifier.size(18.dp))
-                }
-              }
-            }
-          }
+          
         }
       }
 

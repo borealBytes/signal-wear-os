@@ -96,3 +96,14 @@ lock-screen redaction can only hide more, never less.
   Tap while fanned just folds the fan; every former button remains one gesture away.
 - Emulator-proven: mic-glyph default orb, 4-planet fan (no bezel clipping), keyboard
   planet opens the Wear OS native Message-Kai input sheet (emoji/voice/keyboard).
+
+## Fourth slice: swo.6 — page-aware orb, lean fan, Hermes chat tokens
+
+- The orb is now PAGE-AWARE: gear on the list (the ONLY route into Settings), microphone
+  on the thread (tap = voice note into the open chat). The Tap-opens preference row is gone.
+- Fan trimmed to Keyboard + New message; the refresh planet is dropped (open-chat and
+  app-start auto-poll plus push notifications cover sync; orb spinner rides pollNow).
+- Thread bubbles use the Hermes Wear OS shipped palette: own #1E2A44 with #7A9CC6
+  timestamps and knocked-out receipts, incoming #1A1D22. Long-press any bubble for the
+  reaction palette (upstream feature, kept).
+- Demo seed: Kai thread fleshed out (own+peer, read receipts).

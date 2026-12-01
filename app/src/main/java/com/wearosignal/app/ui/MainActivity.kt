@@ -255,9 +255,7 @@ fun WearSignalNavHost() {
       HomeScreen(
         pagerState = pagerState,
         orbStyle = AppDeps.account.mainButtonStyle,
-        orbAction = AppDeps.account.mainButtonAction,
         orbPosition = AppDeps.account.orbPosition,
-        polling = polling,
         onOpenSettings = { navController.navigate("settings") },
         onOpenKeyboard = {
           val c = openConversation
@@ -269,7 +267,6 @@ fun WearSignalNavHost() {
             voiceRequest++
           } else navController.navigate("compose")
         },
-        onPoll = { pollNow() },
         onNewConversation = { navController.navigate("compose") },
         listPage = {
           ConversationsScreen(

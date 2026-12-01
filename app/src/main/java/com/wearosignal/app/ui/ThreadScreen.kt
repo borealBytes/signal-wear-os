@@ -66,7 +66,11 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val INCOMING_BUBBLE = Color(0xFF2C2C2E)
+// Hermes Wear OS chat tokens (docs/SPEC.md shipped palette): both pills sit on the
+// launcher-dark slate; the owner's timestamps ride the app accent blue.
+private val INCOMING_BUBBLE = Color(0xFF1A1D22)
+private val HERMES_SELF = Color(0xFF1E2A44)
+private val HERMES_STAMP = Color(0xFF7A9CC6)
 
 /** The fixed reaction palette (Signal's defaults) — a full emoji picker is unusable at watch size. */
 private val REACTION_EMOJIS = listOf("❤️", "👍", "👎", "😂", "😮", "😢")
@@ -605,12 +609,12 @@ private fun MessageBubble(
           horizontalAlignment = Alignment.End,
           modifier = Modifier
             .clip(bubbleShape)
-            .background(if (fromSelf) MaterialTheme.colors.primary else INCOMING_BUBBLE)
+            .background(if (fromSelf) HERMES_SELF else INCOMING_BUBBLE)
             .combinedClickable(onClick = {}, onLongClick = onLongPress)
             .padding(horizontal = 8.dp, vertical = 5.dp)
             .shotBlur(if (message.fromSelf) "own:${message.sentAt}" else "attach:${message.sentAt}")
         ) {
-          val contentColor = if (fromSelf) MaterialTheme.colors.onPrimary else Color.White
+          val contentColor = Color.White
           if (message.attachmentType != null) {
             AttachmentContent(
               message = message,
@@ -633,7 +637,7 @@ private fun MessageBubble(
             Text(
               text = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(message.sentAt)),
               style = MaterialTheme.typography.caption3,
-              color = contentColor.copy(alpha = 0.55f)
+              color = if (fromSelf) HERMES_STAMP else contentColor.copy(alpha = 0.55f)
             )
             if (fromSelf) {
               Spacer(modifier = Modifier.width(3.dp))
@@ -641,7 +645,7 @@ private fun MessageBubble(
                 delivered = message.delivered,
                 read = message.read,
                 color = contentColor,
-                knockout = MaterialTheme.colors.primary
+                knockout = HERMES_SELF
               )
             }
           }
@@ -656,7 +660,7 @@ private fun MessageBubble(
                 modifier = Modifier
                   .padding(end = 2.dp)
                   .clip(RoundedCornerShape(8.dp))
-                  .background(if (reaction.mine) MaterialTheme.colors.primaryVariant else INCOMING_BUBBLE)
+                  .background(if (reaction.mine) HERMES_SELF else INCOMING_BUBBLE)
                   .padding(horizontal = 4.dp, vertical = 1.dp)
               )
             }

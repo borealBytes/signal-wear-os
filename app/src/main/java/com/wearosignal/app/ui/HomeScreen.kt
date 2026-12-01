@@ -39,10 +39,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.material.CircularProgressIndicator
-import androidx.wear.compose.material.Text
 import com.wearosignal.app.R
 import kotlin.math.cos
 import kotlin.math.sin
@@ -52,24 +49,22 @@ import kotlinx.coroutines.launch
  * The single-orb home (fork redesign, modelled on Hermes Wear OS): exactly two screens —
  * the conversation list (page 0) and the open thread (page 1) — joined by left/right swipe,
  * with ONE floating orb above both. The physical back button LOOPS the pair (Hermes'
- * "the app shouldn't quit unless I hit the home button" doctrine): back from the thread
- * lands on the list, back from the list swings to the thread. The orb glyph is the
- * configured tap action — voice note by default — and its position is a setting. HOLDING
- * the orb (>=400 ms) fans out the four old main-screen buttons as PLANETS orbiting above
- * the orb (Settings / Keyboard / Sync / New message); tapping a planet fires it and folds
- * the fan away, and tapping the orb while fanned just folds it.
+ * "the app shouldn't quit unless I hit the home button" doctrine). The orb is PAGE-AWARE,
+ * one glyph per screen: on the list it is the settings gear (the orb is the ONLY way into
+ * Settings); on the thread it is a microphone (tap = voice note into the open chat).
+ * HOLDING the orb (>=400 ms) fans out the remaining lanes as PLANETS — Keyboard and New
+ * message — on an arc above it; tapping a planet fires it and folds the fan, tapping the
+ * orb while fanned just folds. Sync needs no button: opening a chat or the app auto-polls,
+ * and notifications push.
  */
 @Composable
 fun HomeScreen(
   pagerState: PagerState,
   orbStyle: String,
-  orbAction: String,
   orbPosition: String,
-  polling: Boolean,
-  onOpenSettings: () -> Unit,
   onOpenKeyboard: () -> Unit,
   onOpenTalk: () -> Unit,
-  onPoll: () -> Unit,
+  onOpenSettings: () -> Unit,
   onNewConversation: () -> Unit,
   listPage: @Composable () -> Unit,
   threadPage: @Composable () -> Unit
@@ -108,13 +103,11 @@ fun HomeScreen(
     HomeOrb(
       modifier = Modifier.align(orbAlign).padding(orbPad),
       orbStyle = orbStyle,
-      orbAction = orbAction,
       orbPosition = orbPosition,
-      polling = polling,
+      isThread = pagerState.currentPage == 1,
       onOpenSettings = onOpenSettings,
       onOpenKeyboard = onOpenKeyboard,
       onOpenTalk = onOpenTalk,
-      onPoll = onPoll,
       onNewConversation = onNewConversation
     )
   }
@@ -124,64 +117,41 @@ fun HomeScreen(
 private class Planet(val glyphRes: Int, val labelRes: Int, val fire: () -> Unit)
 
 /**
- * The one orb, placed and wired per the Main-button settings, plus the planet fan that
- * replaces the old five-button bar. Angles are degrees from the orb centre, measured
- * anti-clockwise from +x, and the fan always opens skyward: an orb parked in a bottom
- * corner fans toward the middle of the screen so no planet rides under the bezel.
+ * The one orb. Page decides the glyph and tap; hold fans the planets. The fan opens
+ * skyward and leans toward screen-middle for corner-docked orbs so nothing clips.
  */
 @Composable
 private fun HomeOrb(
   modifier: Modifier,
   orbStyle: String,
-  orbAction: String,
   orbPosition: String,
-  polling: Boolean,
+  isThread: Boolean,
   onOpenSettings: () -> Unit,
   onOpenKeyboard: () -> Unit,
   onOpenTalk: () -> Unit,
-  onPoll: () -> Unit,
   onNewConversation: () -> Unit
 ) {
   var expanded by remember { mutableStateOf(false) }
-  val glyph = when (orbAction) {
-    "talk" -> R.drawable.ic_mic
-    "keyboard" -> R.drawable.ic_keyboard
-    "poll" -> R.drawable.ic_refresh
-    else -> R.drawable.ic_settings
-  }
+  val glyph = if (isThread) R.drawable.ic_mic else R.drawable.ic_settings
   val label = stringResource(
-    when (orbAction) {
-      "talk" -> R.string.main_button_action_talk
-      "keyboard" -> R.string.main_button_action_keyboard
-      "poll" -> R.string.conversations_check
-      else -> R.string.conversations_settings
-    }
+    if (isThread) R.string.main_button_action_talk else R.string.conversations_settings
   )
-  val fire: () -> Unit = when (orbAction) {
-    "talk" -> onOpenTalk
-    "keyboard" -> onOpenKeyboard
-    "poll" -> { { if (!polling) onPoll() } }
-    else -> onOpenSettings
-  }
-  // Tap = the configured action (voice note by default); while fanned, tap only folds.
+  val fire: () -> Unit = if (isThread) onOpenTalk else onOpenSettings
   val tap: () -> Unit = { if (expanded) expanded = false else fire() }
   val toggle: () -> Unit = { expanded = !expanded }
 
   val planets = listOf(
-    Planet(R.drawable.ic_settings, R.string.conversations_settings, onOpenSettings),
     Planet(R.drawable.ic_keyboard, R.string.main_button_action_keyboard, onOpenKeyboard),
-    Planet(R.drawable.ic_refresh, R.string.conversations_check, { if (!polling) onPoll() }),
     Planet(R.drawable.ic_message, R.string.conversations_new_message, onNewConversation)
   )
-  // Fan geometry per docked corner (see KDoc). 4 planets, left-to-right along the arc.
   val angles = when (orbPosition) {
-    "bottom-left" -> listOf(110.0, 70.0, 30.0, -6.0)
-    "bottom-right" -> listOf(70.0, 110.0, 150.0, 186.0)
-    else -> listOf(158.0, 114.0, 66.0, 22.0)
+    "bottom-left" -> listOf(105.0, 50.0)
+    "bottom-right" -> listOf(130.0, 75.0)
+    else -> listOf(135.0, 45.0)
   }
-  val orbit = 54.dp          // planet-centre distance from orb centre
-  val planetSize = 34.dp     // touch-friendly disc, smaller than the 46dp orb
-  val topLeftFix = (46.dp - planetSize) / 2  // orb top-left -> planet top-left at dx=dy=0
+  val orbit = 54.dp
+  val planetSize = 34.dp
+  val topLeftFix = (46.dp - planetSize) / 2
 
   Box(modifier = modifier) {
     AnimatedVisibility(
@@ -218,8 +188,7 @@ private fun HomeOrb(
         glyphRes = glyph,
         contentDescription = label,
         onTap = tap,
-        onLongPress = toggle,
-        showSpinner = polling && orbAction == "poll"
+        onLongPress = toggle
       )
     } else {
       Box(
@@ -240,16 +209,12 @@ private fun HomeOrb(
             }
           }
       ) {
-        if (polling && orbAction == "poll") {
-          CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-        } else {
-          Image(
-            painter = painterResource(glyph),
-            contentDescription = label,
-            colorFilter = ColorFilter.tint(Color.White),
-            modifier = Modifier.size(22.dp)
-          )
-        }
+        Image(
+          painter = painterResource(glyph),
+          contentDescription = label,
+          colorFilter = ColorFilter.tint(Color.White),
+          modifier = Modifier.size(22.dp)
+        )
       }
     }
   }

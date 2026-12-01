@@ -89,7 +89,11 @@ object DemoData {
     msg(SELF, SELF, "Buy oat milk", min(9), true)
     markReadDelivered(SELF, SELF, min(10)); markReadDelivered(SELF, SELF, min(9))
 
-    // — Kai: the one unread row (seen_at stays 0) —
+    // — Kai: a short live thread, and the one unread row (seen_at stays 0) —
+    val kaiSelf1 = min(58); val kaiKai1 = min(55)
+    msg(KAI, SELF, "Fan renders clean on the emulator", kaiSelf1, true)
+    markReadDelivered(KAI, SELF, kaiSelf1)
+    msg(KAI, KAI, "Ship it tonight?", kaiKai1, false)
     msg(KAI, KAI, "Ping me when the APK lands", min(1), false)
 
     // Pretend account. Device id 13: outside real Signal's allocation, unmistakable in prefs.
