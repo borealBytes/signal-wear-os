@@ -128,6 +128,11 @@ fun WearSignalNavHost() {
   var pollCount by remember { mutableIntStateOf(0) } // bumped after each poll so screens reload
   var pollStatus by remember { mutableStateOf<String?>(null) } // error text when the last poll failed
   var lastAutoPollAt by remember { mutableLongStateOf(0L) }
+  // Text-input lanes ride Google's remote-input host (canned replies / voice). OneUI Wear
+  // ships no provider at all (owner crash, Galaxy Watch Ultra 2026-11-30), so when the
+  // intent fails to resolve we open our own TypeScreen instead; the request carries the
+  // caller's completion so thread refresh / react logic stays where it lives.
+  var inputReq by remember { mutableStateOf<PendingInput?>(null) }
   val pollProgress by Poller.progress.collectAsState()
 
   fun pollNow() {
@@ -144,6 +149,11 @@ fun WearSignalNavHost() {
         is Poller.Result.Success -> null
       }
     }
+  }
+
+  fun openType(request: InputRequest, onText: (String) -> Unit) {
+    inputReq = PendingInput(request, onText)
+    navController.navigate("type")
   }
 
   // Auto-purge expired messages and auto-sync whenever the user opens or resumes the app.
@@ -202,7 +212,17 @@ fun WearSignalNavHost() {
       var sendingVoice by remember { mutableStateOf(false) }
       var voiceRequest by remember { mutableIntStateOf(0) }
       val context = LocalContext.current
-      val send = rememberSendLauncher(onSent = { refreshKey++ })
+      val send = rememberSendLauncher(
+        onSent = { refreshKey++ },
+        onFallback = { p, g, l ->
+          openType(InputRequest.Reply(p, g, l)) { t ->
+            scope.launch {
+              withContext(Dispatchers.IO) { MessageSender.send(p, g, t) }
+              refreshKey++
+            }
+          }
+        }
+      )
       // Auto-sync silently once when the home pair opens so active chats stay fresh.
       LaunchedEffect(Unit) {
         if (AppDeps.account.isLinked && !polling && !AppDeps.account.demoModeEnabled) pollNow()
@@ -279,7 +299,10 @@ fun WearSignalNavHost() {
           refreshKey++
         }
       }
-      val pickEmoji = rememberEmojiInputLauncher(onEmoji = ::react)
+      val pickEmoji = rememberEmojiInputLauncher(
+        onEmoji = ::react,
+        onFallback = { m -> openType(InputRequest.Reaction(m)) { t -> firstEmoji(t)?.let { react(m, it) } } }
+      )
 
       HomeScreen(
         pagerState = pagerState,
@@ -403,8 +426,32 @@ fun WearSignalNavHost() {
       )
     }
     composable("compose") {
-      val send = rememberSendLauncher(onSent = { navController.popBackStack() })
+      val send = rememberSendLauncher(
+        onSent = { navController.popBackStack() },
+        onFallback = { p, g, l ->
+          openType(InputRequest.Reply(p, g, l)) { t ->
+            scope.launch { withContext(Dispatchers.IO) { MessageSender.send(p, g, t) } }
+          }
+        }
+      )
       ComposeScreen(onPick = { entry -> send(entry.serviceId, false, entry.name) })
+    }
+    composable("type") {
+      val req = inputReq
+      if (req == null) {
+        // Route restored without a pending request (process death): nothing to type for.
+        LaunchedEffect(Unit) { navController.popBackStack() }
+      } else {
+        TypeScreen(
+          request = req.request,
+          onSubmit = { text ->
+            inputReq = null
+            req.onText(text)
+            navController.popBackStack("conversations", false)
+          },
+          onCancel = { inputReq = null }
+        )
+      }
     }
   }
 }
@@ -415,7 +462,10 @@ fun WearSignalNavHost() {
  * typed text. Used for replies in a thread and for starting a new conversation.
  */
 @Composable
-fun rememberSendLauncher(onSent: () -> Unit): (peer: String, isGroup: Boolean, label: String) -> Unit {
+fun rememberSendLauncher(
+  onSent: () -> Unit,
+  onFallback: (peer: String, isGroup: Boolean, label: String) -> Unit = { _, _, _ -> }
+): (peer: String, isGroup: Boolean, label: String) -> Unit {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val pending = remember { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -445,7 +495,13 @@ fun rememberSendLauncher(onSent: () -> Unit): (peer: String, isGroup: Boolean, l
       .build()
     val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
     RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(remoteInput))
-    launcher.launch(intent)
+    try {
+      launcher.launch(intent)
+    } catch (e: android.content.ActivityNotFoundException) {
+      // OneUI Wear has no remote-input provider — fork's own input screen takes over.
+      pending.value = null
+      onFallback(peer, isGroup, label)
+    }
   }
 }
 
@@ -455,7 +511,10 @@ fun rememberSendLauncher(onSent: () -> Unit): (peer: String, isGroup: Boolean, l
  * [onEmoji] with that message.
  */
 @Composable
-fun rememberEmojiInputLauncher(onEmoji: (MessageRow, String) -> Unit): (MessageRow) -> Unit {
+fun rememberEmojiInputLauncher(
+  onEmoji: (MessageRow, String) -> Unit,
+  onFallback: (MessageRow) -> Unit = { }
+): (MessageRow) -> Unit {
   val context = LocalContext.current
   val pending = remember { mutableStateOf<MessageRow?>(null) }
 
@@ -481,9 +540,17 @@ fun rememberEmojiInputLauncher(onEmoji: (MessageRow, String) -> Unit): (MessageR
       .build()
     val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
     RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(remoteInput))
-    launcher.launch(intent)
+    try {
+      launcher.launch(intent)
+    } catch (e: android.content.ActivityNotFoundException) {
+      pending.value = null
+      onFallback(message)
+    }
   }
 }
+
+/** A pending fork-input request: the screen spec plus the caller's completion. */
+class PendingInput(val request: InputRequest, val onText: (String) -> Unit)
 
 /**
  * The first grapheme cluster of [text], if it looks like an emoji. Grapheme-aware because
@@ -502,7 +569,10 @@ private fun firstEmoji(text: String): String? {
 }
 
 @Composable
-fun rememberFavoriteEmojiLauncher(onPicked: (slotIndex: Int, emoji: String) -> Unit): (Int) -> Unit {
+fun rememberFavoriteEmojiLauncher(
+  onPicked: (slotIndex: Int, emoji: String) -> Unit,
+  onFallback: (slotIndex: Int) -> Unit = { }
+): (Int) -> Unit {
   val context = LocalContext.current
   val pendingSlot = remember { mutableStateOf<Int?>(null) }
   val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -527,12 +597,20 @@ fun rememberFavoriteEmojiLauncher(onPicked: (slotIndex: Int, emoji: String) -> U
       .build()
     val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
     RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(remoteInput))
-    launcher.launch(intent)
+    try {
+      launcher.launch(intent)
+    } catch (e: android.content.ActivityNotFoundException) {
+      pendingSlot.value = null
+      onFallback(slotIndex)
+    }
   }
 }
 
 @Composable
-fun rememberQuickReplyEditorLauncher(onEdited: (slotIndex: Int, text: String) -> Unit): (Int) -> Unit {
+fun rememberQuickReplyEditorLauncher(
+  onEdited: (slotIndex: Int, text: String) -> Unit,
+  onFallback: (slotIndex: Int) -> Unit = { }
+): (Int) -> Unit {
   val context = LocalContext.current
   val pendingSlot = remember { mutableStateOf<Int?>(null) }
   val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -557,7 +635,12 @@ fun rememberQuickReplyEditorLauncher(onEdited: (slotIndex: Int, text: String) ->
       .build()
     val intent = RemoteInputIntentHelper.createActionRemoteInputIntent()
     RemoteInputIntentHelper.putRemoteInputsExtra(intent, listOf(remoteInput))
-    launcher.launch(intent)
+    try {
+      launcher.launch(intent)
+    } catch (e: android.content.ActivityNotFoundException) {
+      pendingSlot.value = null
+      onFallback(slotIndex)
+    }
   }
 }
 
