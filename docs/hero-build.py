@@ -36,8 +36,6 @@ for txt in ("AGPLv3","Wear OS 3+ (API 30+)","E2E · libsignal","PIN app lock"):
 ic=Image.open(REPO+"app/src/main/res/mipmap-xxxhdpi/ic_launcher.png").convert("RGBA").resize((84,84),Image.LANCZOS)
 m=Image.new("L",(84,84),0); ImageDraw.Draw(m).rounded_rectangle([0,0,84,84],radius=19)
 img.paste(ic,(90,48),Image.composite(ic.split()[3],Image.new("L",(84,84),0),m))
-for src,x,y,diam in (("v42-settings-top.png",890,210,280),("v18-thread_1796091562269.png",1130,100,330),("v40-unlocked.png",1330,300,260)):
-    pass
 sh=Image.new("RGBA",(W,H),(0,0,0,0)); sd=ImageDraw.Draw(sh); placed=[]
 for src,x,y,diam in (("v42-settings-top.png",890,210,280),("v18-thread_1796091562269.png",1130,100,330),("v40-unlocked.png",1330,300,260)):
     a=Image.open(SHOTS+src).convert("RGBA")
