@@ -112,5 +112,5 @@
     <string name="orb_position_left">Sinistra</string>
     <string name="orb_position_center">Centro</string>
     <string name="orb_position_right">Destra</string>
-    <string name="orb_hold_hint">Tieni premuto l\'orb per una nuova conversazione</string>
+    <string name="orb_hold_hint">Tieni premuta l\'orbe per mostrare i pulsanti</string>
 </resources>

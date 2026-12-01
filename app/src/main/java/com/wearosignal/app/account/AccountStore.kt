@@ -195,13 +195,15 @@ class AccountStore(context: Context) {
     get() = prefs.getString("main_button_style", "orb")?.takeIf { it in MAIN_BUTTON_STYLES } ?: "orb"
     set(value) = prefs.edit { putString("main_button_style", value) }
 
-  /** What the orb's tap does: "settings" (default), "talk", "keyboard", or "poll".
+  /** What the orb's tap does: "talk" (default — hold to record a voice note in the
+   *  most recent chat), "settings", "keyboard", or "poll". Planets fan out on hold,
+   *  so every lane stays one gesture away whatever this default is.
    *  Legacy value "compose" (pre-orb home) migrates to "keyboard" — same device-default-IME lane. */
   var mainButtonAction: String
     get() {
-      val raw = prefs.getString("main_button_action", "settings")
+      val raw = prefs.getString("main_button_action", "talk")
       if (raw == "compose") return "keyboard"
-      return raw?.takeIf { it in MAIN_BUTTON_ACTIONS } ?: "settings"
+      return raw?.takeIf { it in MAIN_BUTTON_ACTIONS } ?: "talk"
     }
     set(value) = prefs.edit { putString("main_button_action", value) }
 

@@ -112,5 +112,5 @@
     <string name="orb_position_left">Izq.</string>
     <string name="orb_position_center">Centro</string>
     <string name="orb_position_right">Der.</string>
-    <string name="orb_hold_hint">Mantén el orbe para una conversación nueva</string>
+    <string name="orb_hold_hint">Mantén el orbe para ver los botones</string>
 </resources>

@@ -112,5 +112,5 @@
     <string name="orb_position_left">Esquerda</string>
     <string name="orb_position_center">Centro</string>
     <string name="orb_position_right">Direita</string>
-    <string name="orb_hold_hint">Segure o orb para uma nova conversa</string>
+    <string name="orb_hold_hint">Segure o orbe para ver os botões</string>
 </resources>

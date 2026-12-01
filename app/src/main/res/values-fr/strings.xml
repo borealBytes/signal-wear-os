@@ -112,5 +112,5 @@
     <string name="orb_position_left">Gauche</string>
     <string name="orb_position_center">Centre</string>
     <string name="orb_position_right">Droite</string>
-    <string name="orb_hold_hint">Maintenez l\'orbe pour une nouvelle conversation</string>
+    <string name="orb_hold_hint">Maintenez l\'orbe pour afficher les boutons</string>
 </resources>

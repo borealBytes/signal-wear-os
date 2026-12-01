@@ -86,3 +86,13 @@ lock-screen redaction can only hide more, never less.
   fresh-install pairing QR + 'Try a preview' demo lane.
 - Follow-up: DevShotReceiver should log 'no foreground window' instead of an exception
   stack when a system dialog holds focus; RecentTileService privacy toggles still open.
+
+## Third slice: swo.5 — planets from the orb
+
+- The four removed main-screen buttons return as PLANETS: holding the orb fans them out
+  on an arc above it (Settings / Keyboard / Sync / New message). The fan always opens
+  skyward and shifts inward for corner-docked orbs; tapping a planet fires and folds.
+- Default orb tap is now `talk` — a voice note into the most recent chat (was settings).
+  Tap while fanned just folds the fan; every former button remains one gesture away.
+- Emulator-proven: mic-glyph default orb, 4-planet fan (no bezel clipping), keyboard
+  planet opens the Wear OS native Message-Kai input sheet (emoji/voice/keyboard).
