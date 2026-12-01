@@ -50,10 +50,11 @@ import kotlinx.coroutines.launch
  * the conversation list (page 0) and the open thread (page 1) — joined by left/right swipe,
  * with ONE floating orb above both. The physical back button LOOPS the pair (Hermes'
  * "the app shouldn't quit unless I hit the home button" doctrine). The orb is PAGE-AWARE,
- * one glyph per screen: on the list it is the settings gear (the orb is the ONLY way into
- * Settings); on the thread it is a microphone (tap = voice note into the open chat).
- * HOLDING the orb (>=400 ms) fans out the remaining lanes as PLANETS — Keyboard and New
- * message — on an arc above it; tapping a planet fires it and folds the fan, tapping the
+ * one glyph per screen: on the list it is FIND PEOPLE (tap = new-conversation/user search
+ * — a fresh watch has no threads, so the gear alone stranded owners pre-swo.10); on the
+ * thread it is a keyboard (tap = type into the open chat; voice-note lane lives on the
+ * bubble). HOLDING the orb (>=400 ms) fans out the remaining lanes as PLANETS — Settings
+ * and Talk — on an arc above it; tapping a planet fires it and folds the fan, tapping the
  * orb while fanned just folds. Sync needs no button: opening a chat or the app auto-polls,
  * and notifications push.
  */
@@ -132,14 +133,17 @@ private fun HomeOrb(
   onNewConversation: () -> Unit
 ) {
   var expanded by remember { mutableStateOf(false) }
-  val glyph = if (isThread) R.drawable.ic_keyboard else R.drawable.ic_settings
+  // The list page leads with FIND PEOPLE: a fresh watch has no threads (history lives on
+  // the phone until you pull it), so an orb that only opens Settings strands the owner —
+  // tap starts a new conversation (user search), holding fans the gear (owner ruling
+  // 2026-11-30). The thread page keeps the swo.7 ruling: keyboard tap, gear+mic fan.
+  val glyph = if (isThread) R.drawable.ic_keyboard else R.drawable.ic_person_add
   val label = stringResource(
-    if (isThread) R.string.main_button_action_keyboard else R.string.conversations_settings
+    if (isThread) R.string.main_button_action_keyboard else R.string.orb_add_user
   )
-  val fire: () -> Unit = if (isThread) onOpenKeyboard else onOpenSettings
+  val fire: () -> Unit = if (isThread) onOpenKeyboard else onNewConversation
   val tap: () -> Unit = { if (expanded) expanded = false else fire() }
-  // The list page is just the gear — no fan. On the thread, hold fans the other two lanes.
-  val toggle: () -> Unit = { if (isThread) expanded = !expanded }
+  val toggle: () -> Unit = { expanded = !expanded }
 
   val planets = listOf(
     Planet(R.drawable.ic_settings, R.string.conversations_settings, onOpenSettings),
@@ -156,7 +160,7 @@ private fun HomeOrb(
 
   Box(modifier = modifier) {
     AnimatedVisibility(
-      visible = expanded && isThread,
+      visible = expanded,
       enter = fadeIn(tween(140)) + scaleIn(tween(200), initialScale = 0.3f),
       exit = fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.3f)
     ) {
