@@ -176,18 +176,8 @@ fun WearSignalNavHost() {
       var refreshKey by remember { mutableIntStateOf(0) }
       var sendingVoice by remember { mutableStateOf(false) }
       var voiceRequest by remember { mutableIntStateOf(0) }
-      var quickReplies by remember { mutableStateOf(AppDeps.account.quickReplies) }
       val context = LocalContext.current
       val send = rememberSendLauncher(onSent = { refreshKey++ })
-      val editQuickReply = rememberQuickReplyEditorLauncher { slotIndex, text ->
-        val updated = quickReplies.toMutableList()
-        if (slotIndex in updated.indices) {
-          updated[slotIndex] = text
-          quickReplies = updated
-          AppDeps.account.quickReplies = updated
-        }
-      }
-
       // Auto-sync silently once when the home pair opens so active chats stay fresh.
       LaunchedEffect(Unit) {
         if (AppDeps.account.isLinked && !polling && !AppDeps.account.demoModeEnabled) pollNow()
@@ -238,14 +228,28 @@ fun WearSignalNavHost() {
         scope.launch {
           withContext(Dispatchers.IO) {
             val remove = message.reactions.any { it.mine && it.emoji == emoji }
-            MessageSender.sendReaction(
-              peer = conversation!!.peer,
-              isGroup = conversation.isGroup,
-              targetAuthorAci = message.senderAci,
-              targetSentAt = message.sentAt,
-              emoji = emoji,
-              remove = remove
-            )
+            if (!AppDeps.account.demoModeEnabled && AppDeps.account.isLinked) {
+              MessageSender.sendReaction(
+                peer = conversation!!.peer,
+                isGroup = conversation.isGroup,
+                targetAuthorAci = message.senderAci,
+                targetSentAt = message.sentAt,
+                emoji = emoji,
+                remove = remove
+              )
+            } else {
+              // Demo preview: apply straight to the local store — the dial must behave
+              // identically before pairing, minus the wire.
+              val self = AppDeps.account.aci?.toString() ?: com.wearosignal.app.messages.DemoData.SELF
+              AppDeps.messages.applyReaction(
+                peer = conversation!!.peer,
+                targetSentAt = message.sentAt,
+                targetAuthorAci = message.senderAci,
+                reacterAci = self,
+                emoji = emoji,
+                remove = remove
+              )
+            }
           }
           refreshKey++
         }
@@ -314,7 +318,6 @@ fun WearSignalNavHost() {
               isGroup = conversation.isGroup,
               messages = messages,
               favoriteEmojis = AppDeps.account.favoriteEmojis,
-              quickReplies = quickReplies,
               polling = polling,
               pollProgress = pollProgress,
               pollStatus = pollStatus,
@@ -324,8 +327,6 @@ fun WearSignalNavHost() {
               onReply = { send(conversation.peer, conversation.isGroup, conversation.title) },
               onSendEmoji = sendDirectText,
               onReplaceFavoriteEmoji = { },
-              onSendQuickReply = sendDirectText,
-              onEditQuickReply = editQuickReply,
               onSendVoiceNote = { file ->
                 sendingVoice = true
                 scope.launch {

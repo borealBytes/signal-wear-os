@@ -132,22 +132,23 @@ private fun HomeOrb(
   onNewConversation: () -> Unit
 ) {
   var expanded by remember { mutableStateOf(false) }
-  val glyph = if (isThread) R.drawable.ic_mic else R.drawable.ic_settings
+  val glyph = if (isThread) R.drawable.ic_keyboard else R.drawable.ic_settings
   val label = stringResource(
-    if (isThread) R.string.main_button_action_talk else R.string.conversations_settings
+    if (isThread) R.string.main_button_action_keyboard else R.string.conversations_settings
   )
-  val fire: () -> Unit = if (isThread) onOpenTalk else onOpenSettings
+  val fire: () -> Unit = if (isThread) onOpenKeyboard else onOpenSettings
   val tap: () -> Unit = { if (expanded) expanded = false else fire() }
-  val toggle: () -> Unit = { expanded = !expanded }
+  // The list page is just the gear — no fan. On the thread, hold fans the other two lanes.
+  val toggle: () -> Unit = { if (isThread) expanded = !expanded }
 
   val planets = listOf(
-    Planet(R.drawable.ic_keyboard, R.string.main_button_action_keyboard, onOpenKeyboard),
-    Planet(R.drawable.ic_message, R.string.conversations_new_message, onNewConversation)
+    Planet(R.drawable.ic_settings, R.string.conversations_settings, onOpenSettings),
+    Planet(R.drawable.ic_mic, R.string.main_button_action_talk, onOpenTalk)
   )
   val angles = when (orbPosition) {
-    "bottom-left" -> listOf(105.0, 50.0)
-    "bottom-right" -> listOf(130.0, 75.0)
-    else -> listOf(135.0, 45.0)
+    "bottom-left" -> listOf(100.0, 45.0)
+    "bottom-right" -> listOf(135.0, 80.0)
+    else -> listOf(130.0, 50.0)
   }
   val orbit = 54.dp
   val planetSize = 34.dp
@@ -155,7 +156,7 @@ private fun HomeOrb(
 
   Box(modifier = modifier) {
     AnimatedVisibility(
-      visible = expanded,
+      visible = expanded && isThread,
       enter = fadeIn(tween(140)) + scaleIn(tween(200), initialScale = 0.3f),
       exit = fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.3f)
     ) {

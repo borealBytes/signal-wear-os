@@ -1,5 +1,4 @@
 package com.wearosignal.app.ui
-
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
@@ -8,9 +7,25 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import com.wearosignal.app.AppDeps
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.geometry.Offset
+import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.layout.positionInRoot
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,13 +42,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -65,16 +80,13 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-
 // Hermes Wear OS chat tokens (docs/SPEC.md shipped palette): both pills sit on the
 // launcher-dark slate; the owner's timestamps ride the app accent blue.
 private val INCOMING_BUBBLE = Color(0xFF1A1D22)
 private val HERMES_SELF = Color(0xFF1E2A44)
 private val HERMES_STAMP = Color(0xFF7A9CC6)
-
 /** The fixed reaction palette (Signal's defaults) — a full emoji picker is unusable at watch size. */
 private val REACTION_EMOJIS = listOf("❤️", "👍", "👎", "😂", "😮", "😢")
-
 /**
  * One conversation as a chat: own messages right in the accent colour, incoming left;
  * group messages carry the sender's avatar and colour. Opens scrolled to the latest.
@@ -87,7 +99,6 @@ fun ThreadScreen(
   isGroup: Boolean,
   messages: List<MessageRow>,
   favoriteEmojis: List<String>,
-  quickReplies: List<String>,
   polling: Boolean,
   pollProgress: String?,
   pollStatus: String?,
@@ -97,8 +108,6 @@ fun ThreadScreen(
   onReply: () -> Unit,
   onSendEmoji: (String) -> Unit,
   onReplaceFavoriteEmoji: (Int) -> Unit,
-  onSendQuickReply: (String) -> Unit,
-  onEditQuickReply: (Int) -> Unit,
   onSendVoiceNote: (File) -> Unit,
   onReact: (MessageRow, String) -> Unit,
   onReactCustom: (MessageRow) -> Unit,
@@ -114,16 +123,27 @@ fun ThreadScreen(
       listState.scrollToItem(messages.size + 1)
     }
   }
-
   var reactingTo by remember { mutableStateOf<MessageRow?>(null) }
+  var dialOrigin by remember { mutableStateOf(Offset.Zero) }
+  var dialPointer by remember { mutableStateOf(Offset.Zero) }
+  var dialTier by remember { mutableIntStateOf(1) }
+  val densityPx = LocalDensity.current.density
+  fun fireDial(msg: MessageRow, id: String?) {
+    when {
+      id == null -> {}
+      id.startsWith("e:") -> onReact(msg, id.substring(2))
+      id == "plus" -> onReactCustom(msg)
+      id == "delMe" -> onDeleteForMe(msg)
+      id == "delAll" -> onDeleteForEveryone(msg)
+    }
+  }
   var showVoiceRecorder by remember { mutableStateOf(false) }
   var showChatSettings by remember { mutableStateOf(false) }
   var playingVideoPath by remember { mutableStateOf<String?>(null) }
-  var editingQuickReplies by remember { mutableStateOf(false) }
+  var fullImagePath by remember { mutableStateOf<String?>(null) }
   var localError by remember { mutableStateOf<String?>(null) }
   val checkingText = stringResource(R.string.conversations_checking)
   val sendingVoiceText = stringResource(R.string.thread_voice_sending)
-
   val micPermissionLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestPermission()
   ) { granted ->
@@ -134,7 +154,6 @@ fun ThreadScreen(
       localError = context.getString(R.string.thread_voice_mic_needed)
     }
   }
-
   fun startVoiceRecording() {
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
       localError = null
@@ -143,10 +162,8 @@ fun ThreadScreen(
       micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
   }
-
   // The home orb's 'talk' action bumps this counter; >0 opens the recorder here.
   LaunchedEffect(voiceRequest) { if (voiceRequest > 0) startVoiceRecording() }
-
   Box(modifier = Modifier.fillMaxSize()) {
     ScalingLazyColumn(state = listState) {
       item {
@@ -162,7 +179,6 @@ fun ThreadScreen(
             .shotBlur(if (selfChat) "ownname:$peer" else "name:$peer")
         )
       }
-
       items(messages.size) { i ->
         val message = messages[i]
         // Collapse repeated sender chrome when the same person sends several in a row.
@@ -175,12 +191,30 @@ fun ThreadScreen(
             message = message,
             isGroup = isGroup,
             showSender = firstOfRun,
-            onLongPress = { reactingTo = message },
-            onPlayVideo = { path -> playingVideoPath = path }
+            onLongPress = { origin ->
+              reactingTo = message
+              dialOrigin = origin
+              dialPointer = origin
+              dialTier = 1
+            },
+            onDialDrag = { pos ->
+              dialPointer = pos
+              if (dialTier == 1 &&
+                  dialHitTest(dialOrigin, pos, 1, densityPx, message.fromSelf) == "emoji") dialTier = 2
+            },
+            onDialRelease = {
+              val msg = reactingTo
+              if (msg != null && (dialPointer - dialOrigin).getDistance() > 12f * densityPx) {
+                val id = dialHitTest(dialOrigin, dialPointer, dialTier, densityPx, msg.fromSelf)
+                reactingTo = null
+                fireDial(msg, id)
+              }
+            },
+            onPlayVideo = { path -> playingVideoPath = path },
+            onPlayImage = { path -> fullImagePath = path }
           )
         }
       }
-
       // One status line above the buttons: live progress while checking/sending, else the last failure.
       val statusLine = when {
         sendingVoice -> sendingVoiceText
@@ -200,36 +234,7 @@ fun ThreadScreen(
           )
         }
       }
-
-      // 5 customizable quick replies right below the composer bar (scroll down to tap & send)
-      items(quickReplies.size) { idx ->
-        val replyText = quickReplies[idx]
-        Chip(
-          label = { Text(if (editingQuickReplies) "✎ $replyText" else replyText, maxLines = 1) },
-          onClick = {
-            if (editingQuickReplies) onEditQuickReply(idx) else onSendQuickReply(replyText)
-          },
-          colors = if (editingQuickReplies) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(),
-          modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
-        )
-      }
-
-      item {
-        Chip(
-          label = {
-            Text(
-              stringResource(
-                if (editingQuickReplies) R.string.thread_quick_done else R.string.thread_quick_edit
-              )
-            )
-          },
-          onClick = { editingQuickReplies = !editingQuickReplies },
-          colors = ChipDefaults.secondaryChipColors(),
-          modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)
-        )
-      }
     }
-
     if (showVoiceRecorder) {
       VoiceRecorderOverlay(
         onSend = { file ->
@@ -239,7 +244,6 @@ fun ThreadScreen(
         onCancel = { showVoiceRecorder = false }
       )
     }
-
     if (showChatSettings) {
       ChatSettingsOverlay(
         peer = peer,
@@ -247,47 +251,46 @@ fun ThreadScreen(
         onDismiss = { showChatSettings = false }
       )
     }
-
+    fullImagePath?.let { path ->
+      val bmp = remember(path) { AppDeps.attachments.decodeForDisplay(path)?.asImageBitmap() }
+      Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+          .fillMaxSize()
+          .background(Color.Black)
+          .clickable { fullImagePath = null }
+      ) {
+        if (bmp != null) {
+          Image(bitmap = bmp, contentDescription = "Photo", contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().padding(6.dp))
+        }
+      }
+      BackHandler { fullImagePath = null }
+    }
     playingVideoPath?.let { path ->
       VideoPlayerOverlay(
         path = path,
         onDismiss = { playingVideoPath = null }
       )
     }
-
+    val density = LocalDensity.current
+    val densityPx = density.density
     reactingTo?.let { message ->
-      ReactionPalette(
+      ReactionDial(
+        origin = dialOrigin,
+        pointer = dialPointer,
+        tier = dialTier,
+        densityPx = densityPx,
         myReaction = message.myReaction,
-        canDeleteForAll = message.fromSelf,
-        onPick = { emoji ->
-          reactingTo = null
-          onReact(message, emoji)
-        },
-        onPickCustom = {
-          reactingTo = null
-          onReactCustom(message)
-        },
-        onDeleteForMe = {
-          reactingTo = null
-          onDeleteForMe(message)
-        },
-        onDeleteForAll = {
-          reactingTo = null
-          onDeleteForEveryone(message)
+        canDeleteAll = message.fromSelf,
+        onSelect = { id ->
+          if (id == "emoji") dialTier = 2 else { reactingTo = null; fireDial(message, id) }
         },
         onDismiss = { reactingTo = null }
       )
     }
   }
 }
-
-/**
- * Full-screen overlay with the reaction palette. Our current reaction is highlighted;
- * picking it again retracts it (the caller derives remove from [myReaction]).
- * ＋ opens the system input for any other emoji; a current reaction from outside
- * the palette shows next to it so it stays retractable.
- */
-/** Full-screen Liquid Glass per-chat notification & privacy settings overlay. */
 @Composable
 private fun ChatSettingsOverlay(
   peer: String,
@@ -298,7 +301,6 @@ private fun ChatSettingsOverlay(
   var notifyEnabled by remember(peer) { mutableStateOf(!account.isChatMuted(peer)) }
   var showSender by remember(peer) { mutableStateOf(account.showSenderForChat(peer)) }
   var showMessage by remember(peer) { mutableStateOf(account.showMessageForChat(peer)) }
-
   Box(
     modifier = Modifier
       .fillMaxSize()
@@ -376,73 +378,83 @@ private fun ChatSettingsOverlay(
     }
   }
 }
-
+// ── Press-and-hold reaction DIAL ───────────────────────────────────────────────
+// Long-pressing a bubble pops a small planet cluster AT the touch point: three nodes
+// (emotions ▲, delete-for-me ◤, delete-for-everyone ◥). Sliding onto the emotions node
+// blooms a second arc of the six quick emojis plus a '+' (full emoji input). Release
+// over a node to fire it — a little popup, no scrim, no canned-reply rows anywhere.
+private class DialNode(val id: String, val center: Offset, val label: String)
+private fun dialNodes(origin: Offset, tier: Int, densityPx: Float, canDeleteAll: Boolean): List<DialNode> {
+  val list = ArrayList<DialNode>()
+  fun arc(deg: Double, rDp: Float) = Offset(
+    origin.x + (rDp * densityPx * Math.cos(Math.toRadians(deg))).toFloat(),
+    origin.y - (rDp * densityPx * Math.sin(Math.toRadians(deg))).toFloat()
+  )
+  if (tier == 1) {
+    list += DialNode("emoji", arc(90.0, 46f), "\u2764\ufe0f")
+    list += DialNode("delMe", arc(150.0, 46f), "\ud83d\uddd1")
+    if (canDeleteAll) list += DialNode("delAll", arc(30.0, 46f), "\ud83d\udca5")
+  } else {
+    val angles = doubleArrayOf(30.0, 50.0, 70.0, 90.0, 110.0, 130.0, 150.0)
+    val ids = REACTION_EMOJIS + listOf("+")
+    ids.forEachIndexed { idx, e ->
+      val id = if (e == "+") "plus" else "e:$e"
+      list += DialNode(id, arc(angles[idx], 62f), if (e == "+") "\uff0b" else e)
+    }
+  }
+  return list
+}
+private fun dialHitTest(origin: Offset, pointer: Offset, tier: Int, densityPx: Float, canDeleteAll: Boolean?): String? {
+  val r = 26f * densityPx
+  return dialNodes(origin, tier, densityPx, canDeleteAll == true)
+    .firstOrNull { (it.center - pointer).getDistance() < r }?.id
+}
 @Composable
-private fun ReactionPalette(
+private fun ReactionDial(
+  origin: Offset,
+  pointer: Offset,
+  tier: Int,
+  densityPx: Float,
   myReaction: String?,
-  canDeleteForAll: Boolean,
-  onPick: (String) -> Unit,
-  onPickCustom: () -> Unit,
-  onDeleteForMe: () -> Unit,
-  onDeleteForAll: () -> Unit,
+  canDeleteAll: Boolean,
+  onSelect: (String) -> Unit,
   onDismiss: () -> Unit
 ) {
-  Box(
-    modifier = Modifier.fillMaxSize().background(Color(0xEE000000)).clickable(onClick = onDismiss),
-    contentAlignment = Alignment.Center
-  ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 12.dp)) {
-      REACTION_EMOJIS.chunked(3).forEach { rowEmojis ->
-        Row {
-          rowEmojis.forEach { emoji ->
-            PaletteButton(
-              label = emoji,
-              highlighted = emoji == myReaction,
-              onClick = { onPick(emoji) }
-            )
-          }
-        }
-      }
-      Row {
-        if (myReaction != null && myReaction !in REACTION_EMOJIS) {
-          PaletteButton(label = myReaction, highlighted = true, onClick = { onPick(myReaction) })
-        }
-        PaletteButton(label = "＋", highlighted = false, onClick = onPickCustom)
-      }
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.padding(top = 6.dp)
-      ) {
-        Chip(
-          label = { Text("🗑 ${stringResource(R.string.thread_delete_for_me)}", style = MaterialTheme.typography.caption3, maxLines = 1) },
-          onClick = onDeleteForMe,
-          colors = ChipDefaults.chipColors(backgroundColor = Color(0xFF4A1C1C), contentColor = Color.White),
-          modifier = Modifier.weight(1f)
-        )
-        if (canDeleteForAll) {
-          Chip(
-            label = { Text("🗑 ${stringResource(R.string.thread_delete_for_all)}", style = MaterialTheme.typography.caption3, maxLines = 1) },
-            onClick = onDeleteForAll,
-            colors = ChipDefaults.chipColors(backgroundColor = Color(0xFFB71C1C), contentColor = Color.White),
-            modifier = Modifier.weight(1f)
+  val nodes = dialNodes(origin, tier, densityPx, canDeleteAll)
+  Box(modifier = Modifier.fillMaxSize().clickable(onClick = onDismiss)) {
+    // faint stem dot marking the touch point
+    Box(
+      modifier = Modifier
+        .offset(x = with(LocalDensity.current) { origin.x.toDp() } - 3.dp,
+                y = with(LocalDensity.current) { origin.y.toDp() } - 3.dp)
+        .size(6.dp)
+        .background(Color(0x66FFFFFF), CircleShape)
+    )
+    nodes.forEach { n ->
+      val hot = (n.center - pointer).getDistance() < 26f * densityPx
+      val highlighted = (n.id.startsWith("e:") && n.id.substring(2) == myReaction)
+      Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+          .offset(
+            x = with(LocalDensity.current) { n.center.x.toDp() } - 16.dp,
+            y = with(LocalDensity.current) { n.center.y.toDp() } - 16.dp
           )
-        }
+          .size(32.dp)
+          .clip(CircleShape)
+          .background(if (hot || highlighted) Color(0xFF1E2A44) else Color(0xE6141A24))
+          .clickable { onSelect(n.id) }
+          .border(
+            if (hot || highlighted) 2.dp else 1.dp,
+            if (hot || highlighted) GlassColors.AccentCyan else Color(0x33FFFFFF),
+            CircleShape
+          )
+      ) {
+        Text(text = n.label, style = MaterialTheme.typography.title3, fontSize = 14.sp)
       }
     }
   }
 }
-
-@Composable
-private fun PaletteButton(label: String, highlighted: Boolean, onClick: () -> Unit) {
-  Button(
-    onClick = onClick,
-    colors = if (highlighted) ButtonDefaults.primaryButtonColors() else ButtonDefaults.secondaryButtonColors(),
-    modifier = Modifier.padding(3.dp).size(44.dp)
-  ) {
-    Text(text = label, style = MaterialTheme.typography.title3)
-  }
-}
-
 /**
  * Signal-style receipt state: checkmarked circles — one hollow = sent,
  * two hollow = delivered, two filled (check knocked out) = read.
@@ -454,7 +466,6 @@ private fun ReceiptCircles(delivered: Boolean, read: Boolean, color: Color, knoc
   Canvas(modifier = Modifier.size(width = if (two) 17.dp else 8.dp, height = 8.dp)) {
     val radius = size.height / 2f
     val stroke = 1.dp.toPx()
-
     fun check(centerX: Float, checkColor: Color) {
       val path = Path().apply {
         moveTo(centerX - radius * 0.42f, radius * 1.02f)
@@ -463,7 +474,6 @@ private fun ReceiptCircles(delivered: Boolean, read: Boolean, color: Color, knoc
       }
       drawPath(path, checkColor, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
-
     fun circle(centerX: Float) {
       if (read) {
         // Filled circle, check knocked out in the bubble colour.
@@ -474,20 +484,19 @@ private fun ReceiptCircles(delivered: Boolean, read: Boolean, color: Color, knoc
         check(centerX, dotColor)
       }
     }
-
     circle(radius)
     if (two) {
       circle(size.width - radius)
     }
   }
 }
-
 /** The image, animated GIF/sticker, audio pill, or video pill when downloaded, else a placeholder. */
 @Composable
 private fun AttachmentContent(
   message: MessageRow,
   contentColor: Color,
   onPlayVideo: (String) -> Unit,
+  onPlayImage: (String) -> Unit = {},
   modifier: Modifier
 ) {
   val path = message.attachmentPath
@@ -495,17 +504,14 @@ private fun AttachmentContent(
   val isVideo = message.attachmentType?.startsWith("video/") == true
   val isImage = message.attachmentType?.startsWith("image/") == true
   val isAnimated = path != null && (path.endsWith(".gif", ignoreCase = true) || path.endsWith(".webp", ignoreCase = true))
-
   if (isAudio && path != null && File(path).exists()) {
     AudioPlayPill(path = path, contentColor = contentColor, modifier = modifier)
     return
   }
-
   if (isVideo && path != null && File(path).exists()) {
     VideoPlayPill(contentColor = contentColor, onPlay = { onPlayVideo(path) }, modifier = modifier)
     return
   }
-
   if (isAnimated && File(path!!).exists()) {
     AnimatedMediaView(
       path = path,
@@ -516,11 +522,33 @@ private fun AttachmentContent(
     )
     return
   }
-
-  val bitmap = remember(path, isImage) {
-    if (isImage && path != null) BitmapFactory.decodeFile(path)?.asImageBitmap() else null
+  val isDoc = message.attachmentType?.startsWith("image/") == false &&
+    message.attachmentType?.startsWith("audio/") == false &&
+    message.attachmentType?.startsWith("video/") == false
+  if (isDoc && path != null && File(path).exists()) {
+    val f = File(path)
+    val label = when {
+      message.attachmentType?.contains("pdf") == true -> "PDF"
+      message.attachmentType?.contains("zip") == true -> "ZIP"
+      else -> message.attachmentType?.substringAfter('/')?.uppercase() ?: "FILE"
+    }
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      modifier = modifier.padding(vertical = 4.dp)
+    ) {
+      Text(text = "\ud83d\udcce", style = MaterialTheme.typography.title3)
+      Spacer(modifier = Modifier.width(6.dp))
+      Text(
+        text = "$label \u00b7 ${"%,d".format(f.length() / 1024)} KB",
+        style = MaterialTheme.typography.body2,
+        color = contentColor
+      )
+    }
+    return
   }
-
+  val bitmap = remember(path, isImage) {
+    if (isImage && path != null) AppDeps.attachments.decodeForDisplay(path)?.asImageBitmap() else null
+  }
   if (bitmap != null) {
     Image(
       bitmap = bitmap,
@@ -530,6 +558,7 @@ private fun AttachmentContent(
         .fillMaxWidth()
         .aspectRatio(bitmap.width.toFloat() / bitmap.height.toFloat())
         .clip(RoundedCornerShape(10.dp))
+        .clickable { path?.let(onPlayImage) }
     )
   } else {
     Text(
@@ -540,14 +569,12 @@ private fun AttachmentContent(
     )
   }
 }
-
 private fun sameDay(a: Long, b: Long): Boolean {
   val calA = Calendar.getInstance().apply { timeInMillis = a }
   val calB = Calendar.getInstance().apply { timeInMillis = b }
   return calA.get(Calendar.YEAR) == calB.get(Calendar.YEAR) &&
     calA.get(Calendar.DAY_OF_YEAR) == calB.get(Calendar.DAY_OF_YEAR)
 }
-
 @Composable
 private fun DayDivider(at: Long) {
   Text(
@@ -558,23 +585,25 @@ private fun DayDivider(at: Long) {
     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
   )
 }
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MessageBubble(
   message: MessageRow,
   isGroup: Boolean,
   showSender: Boolean,
-  onLongPress: () -> Unit,
-  onPlayVideo: (String) -> Unit
+  onLongPress: (Offset) -> Unit,
+  onDialDrag: (Offset) -> Unit = {},
+  onDialRelease: () -> Unit = {},
+  onPlayVideo: (String) -> Unit,
+  onPlayImage: (String) -> Unit = {}
 ) {
   val fromSelf = message.fromSelf
+  var bubbleRoot by remember { mutableStateOf(Offset.Zero) }
   val bubbleShape = if (fromSelf) {
     RoundedCornerShape(14.dp, 14.dp, 4.dp, 14.dp)
   } else {
     RoundedCornerShape(14.dp, 14.dp, 14.dp, 4.dp)
   }
-
   Box(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
     Row(
       verticalAlignment = Alignment.Bottom,
@@ -595,7 +624,6 @@ private fun MessageBubble(
           Box(modifier = Modifier.widthIn(min = 20.dp)) {} // keep bubbles of a run aligned
         }
       }
-
       Column(modifier = Modifier.padding(start = if (isGroup && !fromSelf) 4.dp else 0.dp)) {
         if (isGroup && !fromSelf && showSender) {
           Text(
@@ -608,9 +636,33 @@ private fun MessageBubble(
         Column(
           horizontalAlignment = Alignment.End,
           modifier = Modifier
+            .onGloballyPositioned { bubbleRoot = it.positionInRoot() }
             .clip(bubbleShape)
             .background(if (fromSelf) HERMES_SELF else INCOMING_BUBBLE)
-            .combinedClickable(onClick = {}, onLongClick = onLongPress)
+            .pointerInput(Unit) {
+              awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                var opened = false
+                var moved = false
+                val longMs = viewConfiguration.longPressTimeoutMillis
+                while (true) {
+                  val ev = if (opened) awaitPointerEvent() else {
+                    val left = (down.uptimeMillis + longMs - android.os.SystemClock.uptimeMillis()).coerceAtLeast(1L)
+                    withTimeoutOrNull(left) { awaitPointerEvent() }
+                  }
+                  if (ev == null) {
+                    if (!opened && !moved) { opened = true; onLongPress(bubbleRoot + down.position); continue }
+                    break
+                  }
+                  val ch = ev.changes.firstOrNull { it.id == down.id }
+                  if (ch == null) continue
+                  if ((ch.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                  if (!opened && ch.uptimeMillis - down.uptimeMillis >= longMs) { opened = true; ch.consume(); onLongPress(bubbleRoot + down.position) }
+                  else if (opened) { ch.consume(); onDialDrag(bubbleRoot + ch.position) }
+                }
+                if (opened) onDialRelease()
+              }
+            }
             .padding(horizontal = 8.dp, vertical = 5.dp)
             .shotBlur(if (message.fromSelf) "own:${message.sentAt}" else "attach:${message.sentAt}")
         ) {
@@ -620,6 +672,7 @@ private fun MessageBubble(
               message = message,
               contentColor = contentColor,
               onPlayVideo = onPlayVideo,
+              onPlayImage = onPlayImage,
               modifier = Modifier.align(Alignment.Start)
             )
           }
