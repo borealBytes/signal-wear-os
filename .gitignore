@@ -9,3 +9,4 @@ keystore/
 # fork decision: docs/ (screenshots, notes) is versioned — upstream ignored it
 *.apk
 *.aab
+192.168.10.159*
