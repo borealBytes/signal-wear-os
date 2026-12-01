@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -46,7 +47,13 @@ fun PairingScreen(viewModel: LinkingViewModel, onLinked: () -> Unit) {
       }
 
       is LinkingViewModel.LinkState.ShowingQr -> {
-        val qrSizeDp = 150.dp
+        // Round-safe: the QR + preview chip must fit the circle's *inscribed*
+        // square, not the full diameter — on a 480dp-class watch a fixed
+        // 150dp block clipped the top finder pattern and phones couldn't
+        // scan it (owner report on Galaxy Watch Ultra, 2026-11-30).
+        val screen = LocalConfiguration.current
+        val inscribed = minOf(screen.screenWidthDp, screen.screenHeightDp) * 0.70f
+        val qrSizeDp = (inscribed.dp - 46.dp).coerceIn(100.dp, 150.dp)
         val sizePx = with(LocalDensity.current) { qrSizeDp.roundToPx() }
         val qrBitmap = remember(s.url, sizePx) { QrCode.bitmap(s.url, sizePx) }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

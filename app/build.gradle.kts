@@ -26,7 +26,7 @@ android {
     applicationId = "com.wearosignal.app"
     minSdk = 30
     targetSdk = 35
-    versionCode = 18
+    versionCode = 19
     versionName = "0.0.9-swo.9"
 
     ndk {
