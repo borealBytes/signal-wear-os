@@ -44,8 +44,9 @@ import com.wearosignal.app.R
 import com.wearosignal.app.messages.ConversationRow
 
 /**
- * Liquid Glass home screen: frosted glass chat cards (pinned chats first with 📌, relative age in
- * cyan, long-press to pin/unpin or delete) with a glowing floating Settings gear button at bottom center.
+ * The home LIST page (page 0 of the HomeScreen pair): frosted glass chat cards (pinned chats first
+ * with 📌, relative age in cyan, long-press to pin/unpin or delete). All actions live on the single
+ * orb owned by HomeScreen — this page is content only.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -56,13 +57,10 @@ fun ConversationsScreen(
   polling: Boolean,
   pollProgress: String?,
   pollStatus: String?,
-  onPoll: () -> Unit,
   onLoadMore: () -> Unit,
   onOpen: (ConversationRow) -> Unit,
   onTogglePin: (ConversationRow) -> Boolean,
-  onDeleteConversation: (ConversationRow) -> Unit,
-  onNewMessage: () -> Unit,
-  onOpenSettings: () -> Unit
+  onDeleteConversation: (ConversationRow) -> Unit
 ) {
   val listState = rememberScalingLazyListState()
   var selectedForMenu by remember { mutableStateOf<ConversationRow?>(null) }
@@ -212,90 +210,8 @@ fun ConversationsScreen(
         }
       }
 
-      // Frosted quick actions (Sync & New message) — Settings floats at bottom center
-      item {
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-          verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-        ) {
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-              .size(44.dp)
-              .liquidGlassSurface(shape = CircleShape)
-              .clickable(enabled = !polling, onClick = onPoll)
-          ) {
-            if (polling) {
-              CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-            } else {
-              Icon(
-                painter = painterResource(R.drawable.ic_refresh),
-                contentDescription = stringResource(R.string.conversations_check),
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-              )
-            }
-          }
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-              .size(44.dp)
-              .liquidGlassSurface(shape = CircleShape)
-              .clickable(onClick = onNewMessage)
-          ) {
-            Text("＋", style = MaterialTheme.typography.title3, color = Color.White)
-          }
-        }
-      }
-
-      // Clearance so scrolled content never hides behind the floating Settings gear
+      // Clearance so scrolled content never hides behind the floating orb
       item { Spacer(modifier = Modifier.height(52.dp)) }
-    }
-
-    // Floating main button anchored at bottom center: Hermes-style Orb (fork default) or the
-    // upstream glowing-blue glass circle, and its tap action (Settings / New message / Sync) is
-    // user-selectable in Settings ▸ Main button.
-    run {
-      val account = com.wearosignal.app.AppDeps.account
-      val action = account.mainButtonAction
-      val glyph = when (action) {
-        "compose" -> R.drawable.ic_message
-        "poll" -> R.drawable.ic_refresh
-        else -> R.drawable.ic_settings
-      }
-      val actionLabel = stringResource(
-        when (action) {
-          "compose" -> R.string.conversations_new_message
-          "poll" -> R.string.conversations_check
-          else -> R.string.conversations_settings
-        }
-      )
-      val fire: () -> Unit = when (action) {
-        "compose" -> onNewMessage
-        "poll" -> { { if (!polling) onPoll() } }
-        else -> onOpenSettings
-      }
-      Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) {
-        if (account.mainButtonStyle == "orb") {
-          OrbButton(glyphRes = glyph, contentDescription = actionLabel, onTap = fire, diameter = 48.dp)
-        } else {
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-              .size(46.dp)
-              .liquidBlueGlowCircle()
-              .clickable(onClick = fire)
-          ) {
-            Icon(
-              painter = painterResource(glyph),
-              contentDescription = actionLabel,
-              tint = Color.White,
-              modifier = Modifier.size(22.dp)
-            )
-          }
-        }
-      }
     }
 
     selectedForMenu?.let { target ->

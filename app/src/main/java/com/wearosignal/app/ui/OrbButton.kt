@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material.CircularProgressIndicator
 
 // Orb palette ported from Hermes Wear OS voice/TalkOrb.kt (dev.hermes.wearos.voice, branch
 // feat/voiceout): launcher-dark disc, pressed BRIGHTENS the slate so the hold is visible on the
@@ -42,6 +43,8 @@ fun OrbButton(
   glyphRes: Int,
   contentDescription: String?,
   onTap: () -> Unit,
+  onLongPress: () -> Unit = onTap,
+  showSpinner: Boolean = false,
   modifier: Modifier = Modifier,
   diameter: Dp = 46.dp,
 ) {
@@ -53,27 +56,35 @@ fun OrbButton(
       .clip(CircleShape)
       .background(if (pressed) OrbPressed else OrbIdle)
       .border(1.dp, OrbRim, CircleShape)
-      .pointerInput(onTap) {
+      .pointerInput(onTap, onLongPress) {
         awaitEachGesture {
-          awaitFirstDown(requireUnconsumed = false)
+          val down = awaitFirstDown(requireUnconsumed = false)
           pressed = true
           // Wait for the finger to leave the disc (up or cancel), TalkOrb-style raw stream.
+          var upAt = down.uptimeMillis
           while (true) {
             val ev = awaitPointerEvent()
-            if (ev.changes.none { it.pressed }) break
+            if (ev.changes.none { it.pressed }) { upAt = ev.changes.first().uptimeMillis; break }
             ev.changes.forEach { if (it.pressed) it.consume() }
           }
           pressed = false
-          onTap()
+          if (upAt - down.uptimeMillis >= 400L) onLongPress() else onTap()
         }
       },
   ) {
-    Image(
-      painter = painterResource(glyphRes),
-      contentDescription = contentDescription,
-      contentScale = ContentScale.Fit,
-      colorFilter = ColorFilter.tint(if (pressed) Color.White else Color.White.copy(alpha = 0.92f)),
-      modifier = Modifier.size(diameter * 0.52f),
-    )
+    if (showSpinner) {
+      CircularProgressIndicator(
+        modifier = Modifier.size(diameter * 0.52f),
+        strokeWidth = 2.dp
+      )
+    } else {
+      Image(
+        painter = painterResource(glyphRes),
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Fit,
+        colorFilter = ColorFilter.tint(if (pressed) Color.White else Color.White.copy(alpha = 0.92f)),
+        modifier = Modifier.size(diameter * 0.52f),
+      )
+    }
   }
 }

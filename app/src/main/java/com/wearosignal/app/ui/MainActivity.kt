@@ -18,7 +18,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -164,104 +168,17 @@ fun WearSignalNavHost() {
       )
     }
     composable("conversations") {
+      val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { 2 })
       var limit by remember { mutableIntStateOf(10) }
       var conversations by remember { mutableStateOf(listOf<ConversationRow>()) }
       var pinnedPeers by remember { mutableStateOf(AppDeps.account.pinnedPeers) }
-      // Auto-sync silently once when opening the home screen so active chats stay fresh.
-      LaunchedEffect(Unit) {
-        if (AppDeps.account.isLinked && !polling && !AppDeps.account.demoModeEnabled) {
-          pollNow()
-        }
-      }
-      LaunchedEffect(pollCount, limit, pinnedPeers) {
-        // Load extra rows so pinned conversations always float to the top cleanly.
-        val all = withContext(Dispatchers.IO) { AppDeps.messages.conversations(limit + pinnedPeers.size + 1) }
-        val pinnedSet = pinnedPeers.toSet()
-        val pinnedOrdered = pinnedPeers.mapNotNull { p -> all.firstOrNull { it.peer == p } }
-        val unpinned = all.filter { it.peer !in pinnedSet }
-        conversations = pinnedOrdered + unpinned
-      }
-      ConversationsScreen(
-        conversations = conversations.take(limit),
-        pinnedPeers = pinnedPeers,
-        hasMore = conversations.size > limit,
-        polling = polling,
-        pollProgress = pollProgress,
-        pollStatus = pollStatus,
-        onPoll = { pollNow() },
-        onLoadMore = { limit += 10 },
-        onOpen = { conversation ->
-          openConversation = conversation
-          navController.navigate("thread")
-        },
-        onTogglePin = { conversation ->
-          val ok = AppDeps.account.togglePin(conversation.peer)
-          pinnedPeers = AppDeps.account.pinnedPeers
-          ok
-        },
-        onDeleteConversation = { conversation ->
-          scope.launch {
-            withContext(Dispatchers.IO) {
-              MessageSender.deleteConversationSynced(conversation.peer, conversation.isGroup)
-            }
-            pinnedPeers = AppDeps.account.pinnedPeers
-            pollCount++
-            Glanceables.requestUpdate(AppDeps.context)
-          }
-        },
-        onNewMessage = { navController.navigate("compose") },
-        onOpenSettings = { navController.navigate("settings") }
-      )
-    }
-    composable("thread") {
-      val conversation = openConversation
-      if (conversation == null) {
-        navController.popBackStack()
-        return@composable
-      }
       var messages by remember { mutableStateOf(listOf<MessageRow>()) }
       var refreshKey by remember { mutableIntStateOf(0) }
-      val context = LocalContext.current
-      // Auto-refresh when entering any chat so new messages & disappearing timers update immediately.
-      LaunchedEffect(conversation.peer) {
-        if (AppDeps.account.isLinked && !polling && !AppDeps.account.demoModeEnabled) {
-          pollNow()
-        }
-      }
-      LaunchedEffect(refreshKey, pollCount) {
-        val newlySeen = withContext(Dispatchers.IO) {
-          messages = AppDeps.messages.thread(conversation.peer, AppDeps.account.aci?.toString())
-          // Viewing the thread counts as reading: clear these from the tile/complication unread count.
-          AppDeps.messages.markThreadSeen(conversation.peer)
-        }
-        if (newlySeen.isNotEmpty()) {
-          Glanceables.requestUpdate(context)
-          // Only an open thread counts as reading for the rest of Signal — never the
-          // conversation list or the glanceables. Sync to our devices always; receipts
-          // to senders per the toggle. Fire-and-forget so navigation doesn't cancel it.
-          scope.launch(Dispatchers.IO) {
-            MessageSender.sendReadSignals(newlySeen, AppDeps.account.sendReadReceipts)
-          }
-        }
-      }
       var sendingVoice by remember { mutableStateOf(false) }
-      var favoriteEmojis by remember { mutableStateOf(AppDeps.account.favoriteEmojis) }
+      var voiceRequest by remember { mutableIntStateOf(0) }
       var quickReplies by remember { mutableStateOf(AppDeps.account.quickReplies) }
+      val context = LocalContext.current
       val send = rememberSendLauncher(onSent = { refreshKey++ })
-      val sendDirectText: (String) -> Unit = { text ->
-        scope.launch {
-          withContext(Dispatchers.IO) { MessageSender.send(conversation.peer, conversation.isGroup, text) }
-          refreshKey++
-        }
-      }
-      val replaceFavoriteEmoji = rememberFavoriteEmojiLauncher { slotIndex, emoji ->
-        val updated = favoriteEmojis.toMutableList()
-        if (slotIndex in updated.indices) {
-          updated[slotIndex] = emoji
-          favoriteEmojis = updated
-          AppDeps.account.favoriteEmojis = updated
-        }
-      }
       val editQuickReply = rememberQuickReplyEditorLauncher { slotIndex, text ->
         val updated = quickReplies.toMutableList()
         if (slotIndex in updated.indices) {
@@ -270,13 +187,59 @@ fun WearSignalNavHost() {
           AppDeps.account.quickReplies = updated
         }
       }
+
+      // Auto-sync silently once when the home pair opens so active chats stay fresh.
+      LaunchedEffect(Unit) {
+        if (AppDeps.account.isLinked && !polling && !AppDeps.account.demoModeEnabled) pollNow()
+      }
+      LaunchedEffect(pollCount, limit, pinnedPeers) {
+        val all = withContext(Dispatchers.IO) { AppDeps.messages.conversations(limit + pinnedPeers.size + 1) }
+        val pinnedSet = pinnedPeers.toSet()
+        val pinnedOrdered = pinnedPeers.mapNotNull { p -> all.firstOrNull { it.peer == p } }
+        val unpinned = all.filter { it.peer !in pinnedSet }
+        conversations = pinnedOrdered + unpinned
+      }
+      // The thread page always has a subject: default to the most recent conversation.
+      LaunchedEffect(conversations) {
+        val cur = openConversation
+        if (cur == null) {
+          openConversation = conversations.firstOrNull()
+        } else {
+          openConversation = conversations.firstOrNull { it.peer == cur.peer } ?: conversations.firstOrNull()
+        }
+      }
+      val conversation = openConversation
+      // Reload + mark-seen whenever the open thread or any sync lands (was the "thread" route).
+      LaunchedEffect(conversation?.peer, refreshKey, pollCount) {
+        messages = if (conversation == null) emptyList() else withContext(Dispatchers.IO) {
+          val rows = AppDeps.messages.thread(conversation.peer, AppDeps.account.aci?.toString())
+          val newlySeen = AppDeps.messages.markThreadSeen(conversation.peer)
+          if (newlySeen.isNotEmpty()) {
+            Glanceables.requestUpdate(context)
+            scope.launch(Dispatchers.IO) {
+              MessageSender.sendReadSignals(newlySeen, AppDeps.account.sendReadReceipts)
+            }
+          }
+          rows
+        }
+      }
+      LaunchedEffect(conversation?.peer) {
+        if (conversation != null && AppDeps.account.isLinked && !polling && !AppDeps.account.demoModeEnabled) pollNow()
+      }
+      val sendDirectText: (String) -> Unit = { text ->
+        if (conversation != null) {
+          scope.launch {
+            withContext(Dispatchers.IO) { MessageSender.send(conversation.peer, conversation.isGroup, text) }
+            refreshKey++
+          }
+        }
+      }
       fun react(message: MessageRow, emoji: String) {
         scope.launch {
           withContext(Dispatchers.IO) {
-            // Picking your current reaction again retracts it.
             val remove = message.reactions.any { it.mine && it.emoji == emoji }
             MessageSender.sendReaction(
-              peer = conversation.peer,
+              peer = conversation!!.peer,
               isGroup = conversation.isGroup,
               targetAuthorAci = message.senderAci,
               targetSentAt = message.sentAt,
@@ -288,66 +251,130 @@ fun WearSignalNavHost() {
         }
       }
       val pickEmoji = rememberEmojiInputLauncher(onEmoji = ::react)
-      ThreadScreen(
-        peer = conversation.peer,
-        title = conversation.title,
-        isGroup = conversation.isGroup,
-        messages = messages,
-        favoriteEmojis = favoriteEmojis,
-        quickReplies = quickReplies,
+
+      HomeScreen(
+        pagerState = pagerState,
+        orbStyle = AppDeps.account.mainButtonStyle,
+        orbAction = AppDeps.account.mainButtonAction,
+        orbPosition = AppDeps.account.orbPosition,
         polling = polling,
-        pollProgress = pollProgress,
-        pollStatus = pollStatus,
-        sendingVoice = sendingVoice,
+        onOpenSettings = { navController.navigate("settings") },
+        onOpenKeyboard = {
+          val c = openConversation
+          if (c != null) send(c.peer, c.isGroup, c.title) else navController.navigate("compose")
+        },
+        onOpenTalk = {
+          if (openConversation != null) {
+            scope.launch { pagerState.animateScrollToPage(1) }
+            voiceRequest++
+          } else navController.navigate("compose")
+        },
         onPoll = { pollNow() },
-        onReply = { send(conversation.peer, conversation.isGroup, conversation.title) },
-        onSendEmoji = sendDirectText,
-        onReplaceFavoriteEmoji = replaceFavoriteEmoji,
-        onSendQuickReply = sendDirectText,
-        onEditQuickReply = editQuickReply,
-        onSendVoiceNote = { file ->
-          sendingVoice = true
-          scope.launch {
-            val result = withContext(Dispatchers.IO) {
-              try {
-                MessageSender.sendVoiceNote(conversation.peer, conversation.isGroup, file)
-              } finally {
-                file.delete()
+        onNewConversation = { navController.navigate("compose") },
+        listPage = {
+          ConversationsScreen(
+            conversations = conversations.take(limit),
+            pinnedPeers = pinnedPeers,
+            hasMore = conversations.size > limit,
+            polling = polling,
+            pollProgress = pollProgress,
+            pollStatus = pollStatus,
+            onLoadMore = { limit += 10 },
+            onOpen = { row ->
+              openConversation = row
+              scope.launch { pagerState.animateScrollToPage(1) }
+            },
+            onTogglePin = { row ->
+              val ok = AppDeps.account.togglePin(row.peer)
+              pinnedPeers = AppDeps.account.pinnedPeers
+              ok
+            },
+            onDeleteConversation = { row ->
+              scope.launch {
+                withContext(Dispatchers.IO) {
+                  MessageSender.deleteConversationSynced(row.peer, row.isGroup)
+                }
+                pinnedPeers = AppDeps.account.pinnedPeers
+                pollCount++
+                Glanceables.requestUpdate(context)
               }
             }
-            sendingVoice = false
-            pollStatus = if (result is MessageSender.Result.Failure) result.message else null
-            refreshKey++
-          }
+          )
         },
-        onReact = ::react,
-        onReactCustom = pickEmoji,
-        onDeleteForMe = { message ->
-          scope.launch {
-            withContext(Dispatchers.IO) {
-              MessageSender.deleteMessageForMe(
-                peer = conversation.peer,
-                isGroup = conversation.isGroup,
-                authorAci = message.senderAci,
-                sentAt = message.sentAt
-              )
-            }
-            refreshKey++
-            pollCount++
-          }
-        },
-        onDeleteForEveryone = { message ->
-          scope.launch {
-            val result = withContext(Dispatchers.IO) {
-              MessageSender.deleteMessageForEveryone(
-                peer = conversation.peer,
-                isGroup = conversation.isGroup,
-                targetSentAt = message.sentAt
-              )
-            }
-            pollStatus = if (result is MessageSender.Result.Failure) result.message else null
-            refreshKey++
-            pollCount++
+        threadPage = {
+          if (conversation == null) {
+            androidx.wear.compose.material.Text(
+              text = androidx.compose.ui.res.stringResource(R.string.conversations_empty),
+              style = MaterialTheme.typography.caption1,
+              color = GlassColors.TextSecondary,
+              textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+              modifier = Modifier.fillMaxSize().padding(24.dp)
+            )
+          } else {
+            ThreadScreen(
+              peer = conversation.peer,
+              title = conversation.title,
+              isGroup = conversation.isGroup,
+              messages = messages,
+              favoriteEmojis = AppDeps.account.favoriteEmojis,
+              quickReplies = quickReplies,
+              polling = polling,
+              pollProgress = pollProgress,
+              pollStatus = pollStatus,
+              sendingVoice = sendingVoice,
+              voiceRequest = voiceRequest,
+              onPoll = { pollNow() },
+              onReply = { send(conversation.peer, conversation.isGroup, conversation.title) },
+              onSendEmoji = sendDirectText,
+              onReplaceFavoriteEmoji = { },
+              onSendQuickReply = sendDirectText,
+              onEditQuickReply = editQuickReply,
+              onSendVoiceNote = { file ->
+                sendingVoice = true
+                scope.launch {
+                  val result = withContext(Dispatchers.IO) {
+                    try {
+                      MessageSender.sendVoiceNote(conversation.peer, conversation.isGroup, file)
+                    } finally {
+                      file.delete()
+                    }
+                  }
+                  sendingVoice = false
+                  pollStatus = if (result is MessageSender.Result.Failure) result.message else null
+                  refreshKey++
+                }
+              },
+              onReact = ::react,
+              onReactCustom = pickEmoji,
+              onDeleteForMe = { message ->
+                scope.launch {
+                  withContext(Dispatchers.IO) {
+                    MessageSender.deleteMessageForMe(
+                      peer = conversation.peer,
+                      isGroup = conversation.isGroup,
+                      authorAci = message.senderAci,
+                      sentAt = message.sentAt
+                    )
+                  }
+                  refreshKey++
+                  pollCount++
+                }
+              },
+              onDeleteForEveryone = { message ->
+                scope.launch {
+                  val result = withContext(Dispatchers.IO) {
+                    MessageSender.deleteMessageForEveryone(
+                      peer = conversation.peer,
+                      isGroup = conversation.isGroup,
+                      targetSentAt = message.sentAt
+                    )
+                  }
+                  pollStatus = if (result is MessageSender.Result.Failure) result.message else null
+                  refreshKey++
+                  pollCount++
+                }
+              }
+            )
           }
         }
       )

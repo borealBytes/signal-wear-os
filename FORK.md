@@ -70,3 +70,19 @@ cannot be unblurred. Requirements: app foreground + Settings → Screenshot secu
 Settings pill row: **All** (sender+preview) / **Who** (sender only) / **Text** (preview only) /
 **None** (generic; the system timestamp always shows). Per-chat sender/preview switches and
 lock-screen redaction can only hide more, never less.
+
+## Second slice: swo.4 — single-orb two-screen home
+
+- `ui/HomeScreen.kt` — HorizontalPager home: page 0 conversation list, page 1 most-recent
+  thread; physical back LOOPS the two pages and never quits (models the hermes-wearos
+  dial pattern). Thread is no longer a nav route; the composer dock and quick-action
+  FAB row are gone — exactly ONE orb on every home surface.
+- Orb is configurable in Settings → Main button: style (glass/orb), tap action
+  (settings / talk / keyboard / poll; legacy `compose` pref migrates to `keyboard`),
+  and position (bottom-left / center / right). Keyboard lane opens the device default IME.
+  Hold = new conversation.
+- Emulator-proven (v0.0.9-swo.4): back-loop, orb→settings, Talk glyph swap (mic orb +
+  honest 'Microphone permission needed' banner), Position pills reposition the orb,
+  fresh-install pairing QR + 'Try a preview' demo lane.
+- Follow-up: DevShotReceiver should log 'no foreground window' instead of an exception
+  stack when a system dialog holds focus; RecentTileService privacy toggles still open.

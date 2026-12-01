@@ -88,6 +88,7 @@ fun ThreadScreen(
   pollProgress: String?,
   pollStatus: String?,
   sendingVoice: Boolean = false,
+  voiceRequest: Int = 0,
   onPoll: () -> Unit,
   onReply: () -> Unit,
   onSendEmoji: (String) -> Unit,
@@ -111,7 +112,6 @@ fun ThreadScreen(
   }
 
   var reactingTo by remember { mutableStateOf<MessageRow?>(null) }
-  var showEmojiPicker by remember { mutableStateOf(false) }
   var showVoiceRecorder by remember { mutableStateOf(false) }
   var showChatSettings by remember { mutableStateOf(false) }
   var playingVideoPath by remember { mutableStateOf<String?>(null) }
@@ -140,17 +140,21 @@ fun ThreadScreen(
     }
   }
 
+  // The home orb's 'talk' action bumps this counter; >0 opens the recorder here.
+  LaunchedEffect(voiceRequest) { if (voiceRequest > 0) startVoiceRecording() }
+
   Box(modifier = Modifier.fillMaxSize()) {
     ScalingLazyColumn(state = listState) {
       item {
         val selfChat = peer == com.wearosignal.app.AppDeps.account.aci?.toString()
         Text(
-          text = if (isGroup) "$title 👥" else title,
+          text = (if (isGroup) "$title 👥" else title) + " ⚙",
           style = MaterialTheme.typography.title3,
           textAlign = TextAlign.Center,
           modifier = Modifier
             .fillMaxWidth()
             .padding(top = 4.dp)
+            .clickable { showChatSettings = true }
             .shotBlur(if (selfChat) "ownname:$peer" else "name:$peer")
         )
       }
@@ -193,107 +197,6 @@ fun ThreadScreen(
         }
       }
 
-      // Unified Liquid Glass 3-button composer dock: [ 😊 | 🎤 (highlighted blue!) | ⌨️ ] + compact refresh
-      item {
-        Column(
-          horizontalAlignment = Alignment.CenterHorizontally,
-          modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp)
-        ) {
-          Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-              .liquidGlassSurface(shape = RoundedCornerShape(30.dp))
-              .padding(horizontal = 8.dp, vertical = 5.dp)
-          ) {
-            Box(
-              contentAlignment = Alignment.Center,
-              modifier = Modifier
-                .size(38.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Color(0x26FFFFFF))
-                .clickable { showEmojiPicker = true }
-            ) {
-              Icon(
-                painter = painterResource(R.drawable.ic_emoji),
-                contentDescription = stringResource(R.string.thread_emoji_label),
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-              )
-            }
-            // Exalted blue glowing Microphone button in center
-            Box(
-              contentAlignment = Alignment.Center,
-              modifier = Modifier
-                .size(46.dp)
-                .liquidBlueGlowCircle()
-                .clickable(enabled = !sendingVoice) { startVoiceRecording() }
-            ) {
-              Icon(
-                painter = painterResource(R.drawable.ic_mic),
-                contentDescription = stringResource(R.string.thread_voice_recording),
-                tint = Color.White,
-                modifier = Modifier.size(22.dp)
-              )
-            }
-            Box(
-              contentAlignment = Alignment.Center,
-              modifier = Modifier
-                .size(38.dp)
-                .clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Color(0x26FFFFFF))
-                .clickable(onClick = onReply)
-            ) {
-              Icon(
-                painter = painterResource(R.drawable.ic_keyboard),
-                contentDescription = stringResource(R.string.thread_reply),
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-              )
-            }
-          }
-
-          Spacer(modifier = Modifier.size(6.dp))
-          Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Box(
-              contentAlignment = Alignment.Center,
-              modifier = Modifier
-                .size(34.dp)
-                .liquidGlassSurface(shape = androidx.compose.foundation.shape.CircleShape)
-                .clickable(enabled = !polling, onClick = onPoll)
-            ) {
-              if (polling) {
-                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-              } else {
-                Icon(
-                  painter = painterResource(R.drawable.ic_refresh),
-                  contentDescription = stringResource(R.string.conversations_check),
-                  tint = GlassColors.TextSecondary,
-                  modifier = Modifier.size(16.dp)
-                )
-              }
-            }
-            Box(
-              contentAlignment = Alignment.Center,
-              modifier = Modifier
-                .size(34.dp)
-                .liquidGlassSurface(shape = androidx.compose.foundation.shape.CircleShape)
-                .clickable { showChatSettings = true }
-            ) {
-              Icon(
-                painter = painterResource(R.drawable.ic_settings),
-                contentDescription = stringResource(R.string.chat_settings_title),
-                tint = Color.White,
-                modifier = Modifier.size(17.dp)
-              )
-            }
-          }
-        }
-      }
-
       // 5 customizable quick replies right below the composer bar (scroll down to tap & send)
       items(quickReplies.size) { idx ->
         val replyText = quickReplies[idx]
@@ -330,20 +233,6 @@ fun ThreadScreen(
           onSendVoiceNote(file)
         },
         onCancel = { showVoiceRecorder = false }
-      )
-    }
-
-    if (showEmojiPicker) {
-      QuickEmojiOverlay(
-        favorites = favoriteEmojis,
-        onPick = { emoji ->
-          showEmojiPicker = false
-          onSendEmoji(emoji)
-        },
-        onReplaceFavorite = { slotIndex ->
-          onReplaceFavoriteEmoji(slotIndex)
-        },
-        onDismiss = { showEmojiPicker = false }
       )
     }
 

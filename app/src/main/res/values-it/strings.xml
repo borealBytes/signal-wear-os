@@ -106,4 +106,11 @@
   <string name="notif_preview_hint">La redazione della schermata di blocco e le impostazioni per chat possono solo nascondere di più.</string>
   <string name="pairing_preview">Prova un\'anteprima</string>
   <string name="status_demo_exit">Esci dalla demo</string>
+    <string name="main_button_action_talk">Parla</string>
+    <string name="main_button_action_keyboard">Tastiera</string>
+    <string name="main_button_position">Posizione</string>
+    <string name="orb_position_left">Sinistra</string>
+    <string name="orb_position_center">Centro</string>
+    <string name="orb_position_right">Destra</string>
+    <string name="orb_hold_hint">Tieni premuto l\'orb per una nuova conversazione</string>
 </resources>

@@ -72,6 +72,7 @@ fun StatusScreen(
   var lockscreenPrivacy by remember { mutableStateOf(account.lockscreenPrivacyEnabled) }
   var mainStyle by remember { mutableStateOf(account.mainButtonStyle) }
   var mainAction by remember { mutableStateOf(account.mainButtonAction) }
+  var mainPosition by remember { mutableStateOf(account.orbPosition) }
   var notifPreview by remember { mutableStateOf(account.notificationPreview) }
   var screenshotProtection by remember { mutableStateOf(account.screenshotProtectionEnabled) }
   var override by remember { mutableStateOf(account.phoneConnectedOverride) }
@@ -285,7 +286,8 @@ fun StatusScreen(
           ) {
             listOf(
               "settings" to R.drawable.ic_settings,
-              "compose" to R.drawable.ic_message,
+              "talk" to R.drawable.ic_mic,
+              "keyboard" to R.drawable.ic_keyboard,
               "poll" to R.drawable.ic_refresh
             ).forEach { (value, glyph) ->
               MainButtonPreview(
@@ -310,6 +312,55 @@ fun StatusScreen(
             }
           }
         }
+      }
+
+      // Orb position row (fork addition): where the single orb floats on the home pair.
+      item {
+        Text(
+          text = stringResource(R.string.main_button_position),
+          style = MaterialTheme.typography.caption3,
+          color = GlassColors.TextSecondary,
+          modifier = Modifier.padding(top = 8.dp)
+        )
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          modifier = Modifier.padding(top = 4.dp)
+        ) {
+          listOf(
+            "bottom-left" to R.string.orb_position_left,
+            "bottom-center" to R.string.orb_position_center,
+            "bottom-right" to R.string.orb_position_right
+          ).forEach { (value, labelRes) ->
+            MainButtonPreview(
+              selected = mainPosition == value,
+              onClick = { mainPosition = value; account.orbPosition = value }
+            ) {
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                  .size(44.dp)
+                  .clip(CircleShape)
+                  .background(Color(0xFF10161F))
+                  .border(1.dp, if (mainPosition == value) GlassColors.AccentCyan else Color(0x33FFFFFF), CircleShape)
+              ) {
+                Text(
+                  text = stringResource(labelRes),
+                  style = MaterialTheme.typography.caption3,
+                  maxLines = 1,
+                  softWrap = false,
+                  color = if (mainPosition == value) GlassColors.AccentCyan else Color.White
+                )
+              }
+            }
+          }
+        }
+        Text(
+          text = stringResource(R.string.orb_hold_hint),
+          style = MaterialTheme.typography.caption3,
+          color = GlassColors.TextSecondary,
+          textAlign = TextAlign.Center,
+          modifier = Modifier.padding(top = 6.dp)
+        )
       }
 
       // ── Notification preview privacy (fork section) ───────────────────────────

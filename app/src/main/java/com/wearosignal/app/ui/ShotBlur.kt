@@ -58,8 +58,18 @@ object ShotBlur {
   val DEFAULT_PREFIXES = listOf("name:", "prev:", "body:", "av:", "attach:", "phone:")
   val ALL_PREFIXES = DEFAULT_PREFIXES + listOf("own:", "ownname:", "ownprev:")
 
+  /**
+   * Blur targets for a capture. The demo/fake-account walkthrough is SHARP by design (that's
+   * what the fake data is for): blurring is opt-in per shot — 'p2' mosaics everything except
+   * the owner's own bubbles/rows, 'all' also mosaics own text. Any other value (absent =
+   * default) mosaics nothing.
+   */
   fun rectsFor(mode: String?): List<Rect> {
-    val prefixes = if (mode == "all") ALL_PREFIXES else DEFAULT_PREFIXES
+    val prefixes = when (mode) {
+      "all" -> ALL_PREFIXES
+      "p2" -> DEFAULT_PREFIXES
+      else -> return emptyList()
+    }
     return regions.filterKeys { k -> prefixes.any { k.startsWith(it) } }.values.toList()
   }
 }

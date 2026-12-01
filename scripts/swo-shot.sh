@@ -3,20 +3,27 @@
 # The mosaic happens INSIDE the app (DevShotReceiver): exported PNGs can never carry
 # unblurred peer pixels, and the mosaic is irreversible pixel destruction.
 #
-# Usage:  scripts/swo-shot.sh <name> [--all] [--out DIR]
-#   <name>   output stem, e.g. thread-self
-#   --all    also mosaic the OWNER's own message text (default blurs: peer names, previews,
-#            others' bodies, avatars, attachments, e164 numbers)
+# Blur is OPT-IN per shot — the default is fully SHARP (demo/fake-account walkthrough
+# has no real PII; don't blur what you don't have to). Modes:
+#   (no flag)  sharp
+#   --p2       mosaic peer data: names, previews, others' bodies, avatars,
+#              attachments, e164 numbers
+#   --all      --p2 plus the OWNER's own message text/names/previews
 #
-# The app must be in the FOREGROUND (PixelCopy needs a live window) and screenshot
-# protection must be OFF in Settings (that's the adb/agent escape hatch — the toggle).
+# Usage:  scripts/swo-shot.sh <name> [--p2|--all] [--out DIR]
+#   <name>   output stem, e.g. thread-self
+#
+# The app must be in the FOREGROUND (PixelCopy needs a live window). Screenshot
+# protection (FLAG_SECURE) does NOT block this pipeline — DevShotReceiver copies its
+# own window; only external tools like `adb exec-out screencap` are blocked.
 set -euo pipefail
 SERIAL="${SWO_SERIAL:?set SWO_SERIAL (adb devices; network adb: adb <ip>:35407 -> adb connect)}"
 PKG=com.wearosignal.app
-NAME="${1:?usage: swo-shot.sh <name> [--all] [--out DIR]}"; shift || true
+NAME="${1:?usage: swo-shot.sh <name> [--p2|--all] [--out DIR]}"; shift || true
 BLUR=""; OUT="shots"
 while [ $# -gt 0 ]; do
   case "$1" in
+    --p2) BLUR="p2";;
     --all) BLUR="all";;
     --out) OUT="$2"; shift;;
     *) echo "unknown flag: $1" >&2; exit 2;;

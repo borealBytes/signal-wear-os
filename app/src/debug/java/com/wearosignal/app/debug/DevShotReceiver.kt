@@ -26,7 +26,9 @@ import java.util.concurrent.TimeUnit
  *
  *   adb -s $SERIAL shell am broadcast -n com.wearosignal.app/com.wearosignal.app.debug.DevShotReceiver \
  *       -e shot thread-self              # privacy-class blur (default)
- *   ... -e shot thread-self -e blur all  # also mosaic the owner's own message text
+ *   ... -e shot x -e blur p2   # mosaic all P2 (names/avatars/previews/phones/incoming bodies)
+ *   ... -e shot x -e blur all  # also mosaic the owner's own message text
+ * (no -e blur = SHARP — the fake-account walkthrough has no real P2 to protect)
  *
  * Flow: PixelCopy the app window (full square panel, like adb screencap) → mosaic every
  * [ShotBlur] region whose id class the mode selects (area-downsample + nearest-upsample: the

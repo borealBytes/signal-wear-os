@@ -195,10 +195,20 @@ class AccountStore(context: Context) {
     get() = prefs.getString("main_button_style", "orb")?.takeIf { it in MAIN_BUTTON_STYLES } ?: "orb"
     set(value) = prefs.edit { putString("main_button_style", value) }
 
-  /** What the main button's tap does: "settings" (default), "compose", or "poll". */
+  /** What the orb's tap does: "settings" (default), "talk", "keyboard", or "poll".
+   *  Legacy value "compose" (pre-orb home) migrates to "keyboard" — same device-default-IME lane. */
   var mainButtonAction: String
-    get() = prefs.getString("main_button_action", "settings")?.takeIf { it in MAIN_BUTTON_ACTIONS } ?: "settings"
+    get() {
+      val raw = prefs.getString("main_button_action", "settings")
+      if (raw == "compose") return "keyboard"
+      return raw?.takeIf { it in MAIN_BUTTON_ACTIONS } ?: "settings"
+    }
     set(value) = prefs.edit { putString("main_button_action", value) }
+
+  /** Where the orb floats on the home pair: "bottom-left", "bottom-center" (default), "bottom-right". */
+  var orbPosition: String
+    get() = prefs.getString("orb_position", "bottom-center")?.takeIf { it in ORB_POSITIONS } ?: "bottom-center"
+    set(value) = prefs.edit { putString("orb_position", value) }
 
   /**
    * Screenshot protection (mirrors Signal Android's Screen Security): on by default, sets
@@ -228,7 +238,8 @@ class AccountStore(context: Context) {
   companion object {
     const val MAX_PINNED_CHATS = 3
     val MAIN_BUTTON_STYLES = setOf("orb", "glass")
-    val MAIN_BUTTON_ACTIONS = setOf("settings", "compose", "poll")
+    val MAIN_BUTTON_ACTIONS = setOf("settings", "talk", "keyboard", "poll")
+    val ORB_POSITIONS = setOf("bottom-left", "bottom-center", "bottom-right")
     val NOTIF_LEVELS = setOf("full", "sender", "body", "none")
     val DEFAULT_FAVORITE_EMOJIS = listOf("👍", "❤️", "😂", "😊", "🙏", "👌", "🔥", "😢", "🎉")
     val DEFAULT_QUICK_REPLIES = listOf("Ok 👍", "Ya voy", "En un momento", "Gracias", "Te llamo luego")
