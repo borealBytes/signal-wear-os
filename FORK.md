@@ -1,6 +1,8 @@
-# FORK.md — Signal Wear OS (borealBytes fork of soycamiloypunto/wearosignal)
+# FORK.md — Signal Wear OS (Superior Byte Works fork of soycamiloypunto/wearosignal)
 
 Fork of **WearOSignal** (AGPLv3, © Cristian Camilo) renamed **Signal Wear OS**.
+Fork modifications © **Superior Byte Works, LLC** (Clayton Young) — commit author identity
+`Superior Byte Works, LLC <borealBytes@users.noreply.github.com>`.
 "Signal" is used descriptively only — this is an independent, unofficial Signal client and is not
 affiliated with or endorsed by Signal Messenger, LLC.
 
