@@ -10,38 +10,69 @@ import org.whispersystems.signalservice.api.util.AttachmentPointerUtil
 import java.io.File
 
 /**
- * Image attachments, sized for the watch: originals are downloaded from the CDN,
- * decrypted, downscaled to [TARGET_SIZE_PX], and stored as one JPEG per message
- * (~100KB each — the original is never kept).
+ * The message-media cache. Budgeted, self-healing, re-downloadable:
  *
- * Retention: files older than [MAX_AGE_MS] are deleted, and the directory is capped
- * at [MAX_TOTAL_BYTES] (oldest deleted first). Downloads are retried on each poll
- * while the message is younger than [MAX_AGE_MS]; after that the pointer is dropped.
+ * - Three buckets, each with a user-settable cap (Settings → Storage): IMAGES (default
+ *   100 MB), VIDEO (default 150 MB), FILES (default 50 MB — documents, voice notes and
+ *   animated GIF/WebP stickers, which are never re-encoded).
+ * - Images are kept at FULL RESOLUTION while they fit inside the newest slice of the
+ *   bucket ([fullResBytes], default 50 MB); once the full-res window overflows, the
+ *   OLDEST images are automatically downscaled to 2x the watch screen (still crisp on
+ *   the glass, ~10x smaller). The CDN pointer is never dropped after a successful
+ *   download, so eviction or downscaling always leaves re-download possible.
+ * - Over any bucket's cap the oldest files are deleted outright (the pointer remains
+ *   and the media streams back on next view/poll — re-downloading is the cheap escape
+ *   valve for a full watch).
+ *
+ * On-disk naming: `att_<messageId>.<ext>` originals; downscaled images become
+ * `att_<messageId>.ds.jpg`. The DB always tracks the live path + keeps the pointer.
  */
 class AttachmentStore(context: Context) {
 
   companion object {
     private val TAG = Log.tag(AttachmentStore::class)
-    private const val MAX_DOWNLOAD_BYTES = 25L * 1024 * 1024
-    private const val TARGET_SIZE_PX = 480
-    private const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
-    private const val MAX_TOTAL_BYTES = 64L * 1024 * 1024
-    private const val MAX_DOWNLOADS_PER_RUN = 10
+    private const val MAX_DOWNLOAD_BYTES = 50L * 1024 * 1024
+    private const val MAX_DOWNLOADS_PER_RUN = 6
+    private const val POINTER_TTL_MS = 30L * 24 * 60 * 60 * 1000
+    private const val FULLRES_JPEG_QUALITY = 82
   }
+
+  enum class Bucket { IMAGES, VIDEO, AUDIO, FILES }
+
+  data class CacheUsage(
+    val imagesBytes: Long, val videosBytes: Long, val audioBytes: Long, val filesBytes: Long,
+    val fullResImagesBytes: Long, val fileCount: Int
+  )
 
   private val dir = File(context.filesDir, "attachments").apply { mkdirs() }
 
+  /** Downscale target: 2x the larger screen dimension, in px (Wear Ultra: 454 → 908). */
+  private val targetPx = 2 * maxOf(
+    context.resources.displayMetrics.widthPixels,
+    context.resources.displayMetrics.heightPixels
+  ).coerceAtLeast(360)
+
+  private fun MB(mb: Int) = mb.toLong() * 1024 * 1024
+
+  private fun bucketOf(name: String): Bucket? = when {
+    !name.startsWith("att_") || name.contains(".tmp") -> null
+    name.endsWith(".mp4") -> Bucket.VIDEO
+    name.endsWith(".jpg") || name.endsWith(".png") || name.endsWith(".ds.jpg") ->
+      if (name.contains(".gif") || name.contains(".webp")) Bucket.FILES else Bucket.IMAGES
+    name.endsWith(".m4a") || name.endsWith(".ogg") || name.endsWith(".mp3") -> Bucket.AUDIO
+    name.endsWith(".gif") || name.endsWith(".webp") -> Bucket.FILES
+    else -> Bucket.FILES // documents
+  }
+
   /**
-   * Downloads any pending image attachments (bounded per run), then applies retention.
-   * Call after a drain while the network is usable. Never throws.
+   * Downloads pending (or evicted) attachments within the per-run budget, then applies
+   * the size policy. Call after a drain while the network is usable. Never throws.
    */
   fun downloadPending(onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }) {
     val db = AppDeps.database.writableDatabase
-    val cutoff = System.currentTimeMillis() - MAX_AGE_MS
-
-    // Expire pointers we'll never download: too old, or a type we don't render.
+    val cutoff = System.currentTimeMillis() - POINTER_TTL_MS
     db.execSQL(
-      "UPDATE messages SET attachment_pointer = NULL WHERE attachment_pointer IS NOT NULL AND (sent_at < ? OR attachment_type IS NULL OR (attachment_type NOT LIKE 'image/%' AND attachment_type NOT LIKE 'audio/%' AND attachment_type NOT LIKE 'video/%'))",
+      "UPDATE messages SET attachment_pointer = NULL WHERE attachment_pointer IS NOT NULL AND sent_at < ?",
       arrayOf(cutoff)
     )
 
@@ -50,24 +81,19 @@ class AttachmentStore(context: Context) {
       "SELECT _id, attachment_type, attachment_pointer FROM messages WHERE attachment_pointer IS NOT NULL AND attachment_path IS NULL ORDER BY sent_at DESC LIMIT $MAX_DOWNLOADS_PER_RUN",
       emptyArray()
     ).use { cursor ->
-      while (cursor.moveToNext()) {
-        pending += Triple(cursor.getLong(0), cursor.getString(1) ?: "", cursor.getBlob(2))
-      }
+      while (cursor.moveToNext()) pending += Triple(cursor.getLong(0), cursor.getString(1) ?: "", cursor.getBlob(2))
     }
-
     pending.forEachIndexed { index, (messageId, mimeType, pointerBytes) ->
       onProgress(index + 1, pending.size)
       try {
         download(messageId, mimeType, pointerBytes)
       } catch (t: Throwable) {
-        Log.w(TAG, "Attachment download for message $messageId failed; will retry next poll", t)
+        Log.w(TAG, "Attachment download for message $messageId failed; will retry", t)
       }
     }
-
-    cleanup()
+    maintenance()
   }
 
-  /** Copies a locally recorded voice note into the managed attachments directory. */
   fun saveLocalAudio(source: File, timestamp: Long): File {
     val target = File(dir, "att_sent_$timestamp.m4a")
     source.copyTo(target, overwrite = true)
@@ -82,14 +108,11 @@ class AttachmentStore(context: Context) {
       clearPointer(messageId)
       return
     }
-
     val encrypted = File.createTempFile("attachment", ".tmp", dir)
     val decrypted = File.createTempFile("attachment", ".tmp", dir)
     try {
       val stream = AppDeps.net.messageReceiver.retrieveAttachment(
-        pointer,
-        encrypted,
-        MAX_DOWNLOAD_BYTES,
+        pointer, encrypted, MAX_DOWNLOAD_BYTES,
         AttachmentCipherInputStream.IntegrityCheck.forEncryptedDigest(digest)
       )
       stream.use { input -> decrypted.outputStream().use { input.copyTo(it) } }
@@ -103,36 +126,40 @@ class AttachmentStore(context: Context) {
           }
           File(dir, "att_$messageId.$ext").also { decrypted.copyTo(it, overwrite = true) }
         }
-        mimeType.startsWith("video/") -> {
+        mimeType.startsWith("video/") ->
           File(dir, "att_$messageId.mp4").also { decrypted.copyTo(it, overwrite = true) }
+        mimeType == "image/gif" || mimeType == "image/webp" -> {
+          // Animated formats keep their original bytes (no re-encode possible anyway).
+          val ext = if (mimeType == "image/gif") "gif" else "webp"
+          File(dir, "att_$messageId.$ext").also { decrypted.copyTo(it, overwrite = true) }
         }
-        mimeType == "image/gif" -> {
-          // Keep original GIF bytes so AnimatedImageDrawable plays the animation.
-          File(dir, "att_$messageId.gif").also { decrypted.copyTo(it, overwrite = true) }
-        }
-        mimeType == "image/webp" -> {
-          // Keep original WebP bytes so stickers (including animated WebP) preserve transparency & animation.
-          File(dir, "att_$messageId.webp").also { decrypted.copyTo(it, overwrite = true) }
+        mimeType.startsWith("image/") -> {
+          // Keep the FULL-RES original; the maintenance pass decides what gets downscaled.
+          val ext = if (mimeType == "image/png") "png" else "jpg"
+          File(dir, "att_$messageId.$ext").also { decrypted.copyTo(it, overwrite = true) }
         }
         else -> {
-          val bitmap = decodeDownscaled(decrypted)
-          if (bitmap == null) {
-            Log.w(TAG, "Attachment for message $messageId did not decode as an image; dropping")
-            clearPointer(messageId)
-            return
-          }
-          File(dir, "att_$messageId.jpg").also { outFile ->
-            outFile.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out) }
-            bitmap.recycle()
-          }
+          // Documents land verbatim into the FILES bucket.
+          val raw = pointer.fileName.orElse(null)
+          val dot = raw?.lastIndexOf('.') ?: -1
+          val ext = if (raw != null && dot in 0..(raw.length - 2) && raw.length - dot <= 6)
+              raw.substring(dot + 1).lowercase()
+            else when {
+              mimeType.contains("pdf") -> "pdf"
+              mimeType.contains("zip") -> "zip"
+              else -> "bin"
+            }
+          val out = File(dir, "att_$messageId.$ext")
+          out.outputStream().use { decrypted.inputStream().copyTo(it) }
+          out
         }
       }
 
       AppDeps.database.writableDatabase.execSQL(
-        "UPDATE messages SET attachment_path = ?, attachment_pointer = NULL WHERE _id = ?",
+        "UPDATE messages SET attachment_path = ? WHERE _id = ?",
         arrayOf(file.path, messageId)
       )
-      Log.i(TAG, "Downloaded attachment ($mimeType) for message $messageId (${file.length() / 1024} KB)")
+      Log.i(TAG, "Cached attachment ($mimeType) for message $messageId (${file.length() / 1024} KB)")
     } finally {
       encrypted.delete()
       decrypted.delete()
@@ -146,43 +173,131 @@ class AttachmentStore(context: Context) {
     )
   }
 
-  /** Age limit, orphan removal (pruned messages), and the total-size cap, oldest first. */
-  private fun cleanup() {
+  /** Current cache footprint per bucket (for the Storage settings page). */
+  fun usage(): CacheUsage {
+    var images = 0L; var videos = 0L; var audio = 0L; var files = 0L; var fullres = 0L; var count = 0
+    for (f in dir.listFiles() ?: emptyArray()) {
+      val b = bucketOf(f.name) ?: continue
+      count++
+      when (b) {
+        Bucket.IMAGES -> { images += f.length(); if (!f.name.contains(".ds.")) fullres += f.length() }
+        Bucket.VIDEO -> videos += f.length()
+        Bucket.AUDIO -> audio += f.length()
+        Bucket.FILES -> files += f.length()
+      }
+    }
+    return CacheUsage(images, videos, audio, files, fullres, count)
+  }
+
+  /**
+   * Enforces the budget: orphan purge → full-res window → per-bucket caps.
+   * Images outside the newest [fullRes] slice get downscaled (oldest first) before any
+   * image is deleted; video and files are simply evicted oldest-first. Pointers stay in
+   * the DB on eviction so the media re-downloads when it's viewed again.
+   */
+  fun maintenance() {
     val db = AppDeps.database.writableDatabase
     val referenced = mutableSetOf<String>()
-    db.rawQuery("SELECT attachment_path FROM messages WHERE attachment_path IS NOT NULL", emptyArray()).use { cursor ->
-      while (cursor.moveToNext()) referenced += cursor.getString(0)
+    db.rawQuery("SELECT attachment_path FROM messages WHERE attachment_path IS NOT NULL", emptyArray())
+      .use { c -> while (c.moveToNext()) referenced += c.getString(0) }
+
+    val all = (dir.listFiles() ?: return).toMutableList()
+    for (f in all) {
+      val b = bucketOf(f.name)
+      if (b == null || f.path !in referenced) {
+        f.delete()
+        db.execSQL("UPDATE messages SET attachment_path = NULL WHERE attachment_path = ?", arrayOf(f.path))
+      }
+    }
+    val live = (dir.listFiles() ?: return).filter { bucketOf(it.name) != null }.sortedBy { it.lastModified() }
+
+    val acct = AppDeps.account
+    val videoCap = MB(acct.cacheVideoMb)
+    val audioCap = MB(acct.cacheAudioMb)
+    val filesCap = MB(acct.cacheFileMb)
+    val imagesCap = MB(acct.cacheImageMb)
+    val fullResCap = minOf(MB(acct.cacheFullResMb), imagesCap)
+
+    // Video + files: evict oldest until under cap.
+    for ((cap, bucket) in listOf(
+      videoCap to Bucket.VIDEO, audioCap to Bucket.AUDIO, filesCap to Bucket.FILES
+    )) {
+      var total = live.filter { bucketOf(it.name) == bucket }.sumOf { it.length() }
+      for (f in live.filter { bucketOf(it.name) == bucket }) {
+        if (total <= cap) break
+        total -= f.length()
+        f.delete()
+        db.execSQL("UPDATE messages SET attachment_path = NULL WHERE attachment_path = ?", arrayOf(f.path))
+      }
     }
 
-    val now = System.currentTimeMillis()
-    val files = (dir.listFiles() ?: return)
-      .filter { it.name.startsWith("att_") }
-      .sortedBy { it.lastModified() }
-      .toMutableList()
-
-    var total = files.sumOf { it.length() }
-    for (file in files.toList()) {
-      val expired = now - file.lastModified() > MAX_AGE_MS
-      val orphaned = file.path !in referenced
-      val overCap = total > MAX_TOTAL_BYTES
-      if (expired || orphaned || overCap) {
-        total -= file.length()
-        file.delete()
-        files.remove(file)
-        db.execSQL("UPDATE messages SET attachment_path = NULL WHERE attachment_path = ?", arrayOf(file.path))
+    // Images, two phases:
+    //  A. Full-res window overflow → downscale OLDEST originals first (keeps newest crisp).
+    //  B. Bucket still over cap → evict: downscaled copies first (worst quality), then
+    //     downscale whatever full-res remains, and only as a last resort delete originals.
+    val originals = live.filter { bucketOf(it.name) == Bucket.IMAGES && !it.name.contains(".ds.") }
+      .sortedBy { it.lastModified() }.toMutableList()
+    val downscaled = live.filter { bucketOf(it.name) == Bucket.IMAGES && it.name.contains(".ds.") }
+      .sortedBy { it.lastModified() }.toMutableList()
+    var fullres = originals.sumOf { it.length() }
+    var total = fullres + downscaled.sumOf { it.length() }
+    fun evict(f: File) {
+      total -= f.length()
+      f.delete()
+      db.execSQL("UPDATE messages SET attachment_path = NULL WHERE attachment_path = ?", arrayOf(f.path))
+    }
+    while (fullres > fullResCap) {
+      val victim = originals.firstOrNull() ?: break
+      originals.removeAt(0)
+      val small = downscale(victim) ?: run { evict(victim); fullres -= victim.length(); continue }
+      fullres = fullres - victim.length() + small.length() - small.length() // small counts as DOWNSCALED, not full-res
+      total = total - victim.length() + small.length()
+      downscaled += small
+    }
+    while (total > imagesCap) {
+      if (downscaled.isNotEmpty() && downscaled.count { it.exists() } > 0) {
+        val f = downscaled.first { it.exists() }.let { it }
+        downscaled.remove(f); evict(f); continue
       }
+      val orig = originals.firstOrNull { it.exists() } ?: break
+      originals.remove(orig)
+      val small = downscale(orig)
+      if (small == null) { evict(orig) } else { downscaled += small; total = total - orig.length() + small.length() }
     }
   }
 
-  private fun decodeDownscaled(file: File): Bitmap? {
+  private fun downscale(source: File): File? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(file.path, bounds)
+    BitmapFactory.decodeFile(source.path, bounds)
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-
-    var sampleSize = 1
-    while (bounds.outWidth / (sampleSize * 2) >= TARGET_SIZE_PX && bounds.outHeight / (sampleSize * 2) >= TARGET_SIZE_PX) {
-      sampleSize *= 2
+    if (maxOf(bounds.outWidth, bounds.outHeight) <= targetPx) return null // already small
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= targetPx) sample *= 2
+    val bmp = BitmapFactory.decodeFile(source.path, BitmapFactory.Options().apply { inSampleSize = sample })
+      ?: return null
+    val out = File(source.parentFile, source.name.substringBeforeLast('.') + ".ds.jpg")
+    return try {
+      out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, FULLRES_JPEG_QUALITY, it) }
+      source.delete()
+      AppDeps.database.writableDatabase.execSQL(
+        "UPDATE messages SET attachment_path = ? WHERE attachment_path = ?",
+        arrayOf(out.path, source.path)
+      )
+      out
+    } catch (t: Throwable) {
+      out.delete(); null
+    } finally {
+      bmp.recycle()
     }
-    return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+  }
+
+  /** Memory-safe decode for rendering: never exceeds [targetPx] on the long edge. */
+  fun decodeForDisplay(path: String): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= targetPx) sample *= 2
+    return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
   }
 }

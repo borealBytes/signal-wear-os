@@ -127,6 +127,26 @@ class AccountStore(context: Context) {
     get() = prefs.getBoolean("demo_mode", false)
     set(value) = prefs.edit { putBoolean("demo_mode", value) }
 
+  // Media-cache budgets (MB). See AttachmentStore: images keep a newest full-res window,
+  // the rest downscales to 2x screen; over-cap media evicts oldest-first and re-downloads
+  // on demand (the CDN pointer always stays in the DB until it's 30 days old).
+  private fun mbPref(key: String, def: Int): Int = prefs.getInt(key, def).coerceIn(10, 400)
+  var cacheImageMb: Int
+    get() = mbPref("cache_image_mb", 100)
+    set(value) = prefs.edit { putInt("cache_image_mb", value.coerceIn(10, 400)) }
+  var cacheFullResMb: Int
+    get() = mbPref("cache_fullres_mb", 50)
+    set(value) = prefs.edit { putInt("cache_fullres_mb", value.coerceIn(10, 400)) }
+  var cacheVideoMb: Int
+    get() = mbPref("cache_video_mb", 150)
+    set(value) = prefs.edit { putInt("cache_video_mb", value.coerceIn(10, 400)) }
+  var cacheAudioMb: Int
+    get() = mbPref("cache_audio_mb", 200)
+    set(value) = prefs.edit { putInt("cache_audio_mb", value.coerceIn(10, 400)) }
+  var cacheFileMb: Int
+    get() = mbPref("cache_file_mb", 50)
+    set(value) = prefs.edit { putInt("cache_file_mb", value.coerceIn(10, 400)) }
+
   /** User-customizable 9 favorite emojis for the quick emoji bar. */
   var favoriteEmojis: List<String>
     get() {

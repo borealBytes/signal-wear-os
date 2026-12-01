@@ -27,7 +27,7 @@ android {
     minSdk = 30
     targetSdk = 35
     versionCode = 15
-    versionName = "0.0.9-swo.6"
+    versionName = "0.0.9-swo.8"
 
     ndk {
       // armeabi-v7a: Pixel Watch (incl. Pixel Watch 4) runs a 32-bit ARM userspace.

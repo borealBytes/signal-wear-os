@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -127,6 +128,10 @@ fun StatusScreen(
             )
           }
         }
+      }
+
+      item {
+        StorageCard()
       }
 
       item {
@@ -540,3 +545,119 @@ private fun MainButtonPreview(
     content()
   }
 }
+
+/**
+ * Media-cache settings: live per-bucket usage plus −/+ steppers for the four budgets
+ * (images, full-res window, video, files). Saving runs the cache policy immediately.
+ */
+@Composable
+private fun StorageCard() {
+  val scope = rememberCoroutineScope()
+  val account = AppDeps.account
+  var images by remember { mutableIntStateOf(account.cacheImageMb) }
+  var fullres by remember { mutableIntStateOf(account.cacheFullResMb) }
+  var video by remember { mutableIntStateOf(account.cacheVideoMb) }
+  var audio by remember { mutableIntStateOf(account.cacheAudioMb) }
+  var files by remember { mutableIntStateOf(account.cacheFileMb) }
+  var usage by remember { mutableStateOf(AppDeps.attachments.usage()) }
+  fun apply(budgets: () -> Unit) {
+    scope.launch {
+      budgets()
+      withContext(Dispatchers.IO) {
+        AppDeps.attachments.maintenance()
+        usage = AppDeps.attachments.usage()
+      }
+    }
+  }
+  fun fmt(bytes: Long): String = when {
+    bytes >= 1_048_576 -> "%.1f MB".format(bytes / 1_048_576.0)
+    bytes >= 1024 -> "%d KB".format(bytes / 1024)
+    else -> "%d B".format(bytes)
+  }
+  @Composable
+  fun bucketBar(label: String, used: Long, capMb: Int) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(text = label, style = MaterialTheme.typography.body2, color = Color.White)
+        Text(
+          text = fmt(used) + " / " + capMb + " MB",
+          style = MaterialTheme.typography.body2,
+          color = GlassColors.TextSecondary
+        )
+      }
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .height(6.dp)
+          .clip(RoundedCornerShape(3.dp))
+          .background(Color(0x33FFFFFF))
+      ) {
+        Box(
+          modifier = Modifier
+            .fillMaxWidth((used.toFloat() / (capMb * 1_048_576L)).coerceIn(0f, 1f))
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(3.dp))
+            .background(GlassColors.AccentCyan)
+        )
+      }
+    }
+  }
+  @Composable
+  fun stepper(title: String, value: Int, onChange: (Int) -> Unit) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+      modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+    ) {
+      Text(text = title, style = MaterialTheme.typography.body2, color = Color.White)
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+          contentAlignment = Alignment.Center,
+          modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1A1D22))
+            .clickable { val v = (value - 10).coerceIn(10, 400); onChange(v); apply { } }
+        ) { Text("\u2212", color = Color.White, style = MaterialTheme.typography.title3) }
+        Text(
+          text = " $value MB ",
+          style = MaterialTheme.typography.body2,
+          color = GlassColors.AccentCyan,
+          modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        Box(
+          contentAlignment = Alignment.Center,
+          modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1A1D22))
+            .clickable { val v = (value + 10).coerceIn(10, 400); onChange(v); apply { } }
+        ) { Text("+", color = Color.White, style = MaterialTheme.typography.title3) }
+      }
+    }
+  }
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(14.dp))
+      .background(Color(0xE6141A24))
+      .padding(10.dp)
+  ) {
+    Text(
+      text = stringResource(R.string.conversations_settings) + " \u00b7 Storage",
+      style = MaterialTheme.typography.title3,
+      color = GlassColors.AccentCyan
+    )
+    bucketBar("Images", usage.imagesBytes, images)
+    bucketBar("\u2514 full-res newest", usage.fullResImagesBytes, fullres)
+    bucketBar("Video", usage.videosBytes, video)
+    bucketBar("Voice notes", usage.audioBytes, audio)
+    bucketBar("Files & stickers", usage.filesBytes, files)
+    stepper("Images cap", images) { v -> images = v; apply { account.cacheImageMb = v } }
+    stepper("Full-res window", fullres) { v -> fullres = v; apply { account.cacheFullResMb = v } }
+    stepper("Video cap", video) { v -> video = v; apply { account.cacheVideoMb = v } }
+    stepper("Voice cap", audio) { v -> audio = v; apply { account.cacheAudioMb = v } }
+    stepper("Files cap", files) { v -> files = v; apply { account.cacheFileMb = v } }
+    Chip(
+      label = { Text("Reclaim space now") },
+      onClick = { apply { } },
+      colors = ChipDefaults.secondaryChipColors(),
+      modifier = Modifier.padding(top = 6.dp)
+    )
+  }
+}
+

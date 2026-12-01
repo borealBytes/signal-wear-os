@@ -55,6 +55,16 @@ class DevShotReceiver : BroadcastReceiver() {
       com.wearosignal.app.AppDeps.account.screenshotProtectionEnabled = what == "on"
       Log.i(TAG, "SwoShot sec=$what")
     }
+    intent.getStringExtra("maint")?.let {
+      android.os.Handler(android.os.Looper.getMainLooper()).post {
+        try {
+          com.wearosignal.app.AppDeps.attachments.maintenance()
+          Log.i(TAG, "SwoMaint done")
+        } catch (t: Throwable) {
+          Log.w(TAG, "SwoMaint crashed", t)
+        }
+      }
+    }
     val name = (intent.getStringExtra("shot") ?: "shot").replace(Regex("[^A-Za-z0-9_.-]"), "_")
     val mode = intent.getStringExtra("blur")
     if (intent.getStringExtra("shot") == null) {
