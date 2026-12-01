@@ -18,6 +18,22 @@ class AccountStore(context: Context) {
 
   private val prefs: SharedPreferences = context.getSharedPreferences("account", Context.MODE_PRIVATE)
 
+  init {
+    // swo.12 one-time default migration: background polling and read receipts now default ON
+    // (owner expectation, first real-hardware sync). A persisted false predates the flip —
+    // demo seeding wrote it, and the pre-swo.12 default was false — so upgrade it exactly
+    // once; after this marker a deliberate off-switch sticks like any other preference.
+    if (!prefs.contains("swo12_defaults_applied")) {
+      val wasPollOff = prefs.getBoolean("background_polling_enabled", true) == false
+      val wasReceiptsOff = prefs.getBoolean("send_read_receipts", true) == false
+      prefs.edit {
+        if (wasPollOff) putBoolean("background_polling_enabled", true)
+        if (wasReceiptsOff) putBoolean("send_read_receipts", true)
+        putBoolean("swo12_defaults_applied", true)
+      }
+    }
+  }
+
   private fun getSecret(key: String): String? =
     prefs.getString(key, null)?.let { KeystoreSecretBox.decrypt(it) }
 
@@ -85,21 +101,23 @@ class AccountStore(context: Context) {
     set(value) = prefs.edit { putInt("poll_interval_minutes", value) }
 
   /**
-   * Whether to keep polling in the background on a recurring alarm. Off by default: in normal use
-   * the phone bridges Signal's notifications to the watch, so background polling is pure battery
-   * cost. Flip on (e.g. when the phone is dead) to use the watch as a standalone fallback.
+   * Whether to keep polling in the background on a recurring alarm. ON by default since
+   * swo.12: the phone's notification bridge tells the owner a message exists but the watch
+   * app still shows nothing, and the owner's expectation (ruling 2026-11-30, first real-hardware
+   * sync) is that replies simply arrive. Flip off to trade arrival latency for battery.
    */
   var backgroundPollingEnabled: Boolean
-    get() = prefs.getBoolean("background_polling_enabled", false)
+    get() = prefs.getBoolean("background_polling_enabled", true)
     set(value) = prefs.edit { putBoolean("background_polling_enabled", value) }
 
   /**
-   * Whether reading a thread on the watch sends READ receipts to the senders. Off by default:
-   * the watch can't see the account's read-receipts privacy setting, so it stays silent until
-   * the user opts in here. Read syncs to our own devices are always sent regardless.
+   * Whether reading a thread on the watch sends READ receipts to the senders. ON by default
+   * since swo.12 (owner report: sender saw no read receipt): Signal accounts default to
+   * read receipts ON, so matching that is the honest mirror. Off-switch stays on the
+   * Privacy card. Read syncs to our own devices are always sent regardless.
    */
   var sendReadReceipts: Boolean
-    get() = prefs.getBoolean("send_read_receipts", false)
+    get() = prefs.getBoolean("send_read_receipts", true)
     set(value) = prefs.edit { putBoolean("send_read_receipts", value) }
 
   /** Debug override: pretend the phone is connected/disconnected. null = use real NodeClient state. */

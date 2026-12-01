@@ -44,6 +44,7 @@ import com.wearosignal.app.poll.PollScheduler
 import com.wearosignal.app.poll.Poller
 import com.wearosignal.app.tile.Glanceables
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -157,9 +158,21 @@ fun WearSignalNavHost() {
   }
 
   // Auto-purge expired messages and auto-sync whenever the user opens or resumes the app.
+  // While the app is OPEN (swo.12) a quiet re-poll every 45s keeps replies arriving in view —
+  // the ON_RESUME-only auto-sync left a live app frozen at whatever it fetched on launch,
+  // which read as 'my reply never came' on first real-hardware use.
+  var resumed by remember { mutableStateOf(true) }
+  LaunchedEffect(resumed) {
+    while (resumed) {
+      delay(45_000)
+      if (AppDeps.account.isLinked && !AppDeps.account.demoModeEnabled) pollNow()
+    }
+  }
   val lifecycleOwner = LocalLifecycleOwner.current
   DisposableEffect(lifecycleOwner) {
     val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_STOP) resumed = false
+      if (event == Lifecycle.Event.ON_RESUME) resumed = true
       if (event == Lifecycle.Event.ON_RESUME && AppDeps.account.isLinked && !AppDeps.account.demoModeEnabled) {
         scope.launch {
           val purged = withContext(Dispatchers.IO) { AppDeps.messages.purgeExpired() }
