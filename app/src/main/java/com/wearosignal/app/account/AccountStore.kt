@@ -130,7 +130,7 @@ class AccountStore(context: Context) {
   // Media-cache budgets (MB). See AttachmentStore: images keep a newest full-res window,
   // the rest downscales to 2x screen; over-cap media evicts oldest-first and re-downloads
   // on demand (the CDN pointer always stays in the DB until it's 30 days old).
-  private fun mbPref(key: String, def: Int): Int = prefs.getInt(key, def).coerceIn(10, 400)
+  private fun mbPref(key: String, def: Int, max: Int = 400): Int = prefs.getInt(key, def).coerceIn(10, max)
   var cacheImageMb: Int
     get() = mbPref("cache_image_mb", 100)
     set(value) = prefs.edit { putInt("cache_image_mb", value.coerceIn(10, 400)) }
@@ -146,6 +146,61 @@ class AccountStore(context: Context) {
   var cacheFileMb: Int
     get() = mbPref("cache_file_mb", 50)
     set(value) = prefs.edit { putInt("cache_file_mb", value.coerceIn(10, 400)) }
+  /** Total on-watch media budget. When smaller than the sum of the per-type caps it scales
+   * those caps down proportionally (AttachmentStore.effectiveCaps) — the per-type numbers are
+   * ceilings, the global one is the promise. */
+  var cacheGlobalMb: Int
+    get() = mbPref("cache_global_mb", 250, max = 2000)
+    set(value) = prefs.edit { putInt("cache_global_mb", value.coerceIn(50, 2000)) }
+
+  // ── Optional app-lock PIN (Signal-style) ────────────────────────────────────────
+  /** PBKDF2-SHA256(120k, random salt) — the PIN is never stored, only its verifier. */
+  private fun pinHash6(pin: String, saltB64: String): String {
+    val salt = android.util.Base64.decode(saltB64, android.util.Base64.NO_WRAP)
+    val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, 120_000, 256)
+    val out = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+      .generateSecret(spec).encoded
+    return android.util.Base64.encodeToString(out, android.util.Base64.NO_WRAP)
+  }
+  val hasPin: Boolean
+    get() = prefs.getString("pin_hash", null) != null
+  fun setPin(pin: String) {
+    require(pin.length in 4..8)
+    val saltB64 = android.util.Base64.encodeToString(
+      ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }, android.util.Base64.NO_WRAP
+    )
+    prefs.edit {
+      putString("pin_salt", saltB64)
+      putString("pin_hash", pinHash6(pin, saltB64))
+      putLong("pin_lock_until", 0L)
+      putInt("pin_fails", 0)
+    }
+  }
+  fun checkPin(pin: String): Boolean {
+    if (pinLockUntil > System.currentTimeMillis()) return false
+    val want = prefs.getString("pin_hash", null) ?: return true
+    val salt = prefs.getString("pin_salt", null) ?: return true
+    val ok = pin.length in 4..8 && pinHash6(pin, salt) == want
+    val fails = if (ok) 0 else prefs.getInt("pin_fails", 0) + 1
+    val lockUntil = if (fails >= 5) {
+      System.currentTimeMillis() + 30_000L * (1L shl (fails - 5).coerceAtMost(6))
+    } else 0L
+    prefs.edit {
+      putInt("pin_fails", if (fails >= 5) 0 else fails)
+      putLong("pin_lock_until", lockUntil)
+    }
+    return ok
+  }
+  fun clearPin() = prefs.edit {
+    remove("pin_hash"); remove("pin_salt"); remove("pin_fails"); remove("pin_lock_until")
+  }
+  val pinLockUntil: Long
+    get() = prefs.getLong("pin_lock_until", 0L)
+
+  /** Pinch-to-resize factor for chat and conversation-list text (like Hermes Wear). */
+  var uiTextScale: Float
+    get() = prefs.getFloat("ui_text_scale", 1f).coerceIn(0.75f, 1.5f)
+    set(value) = prefs.edit { putFloat("ui_text_scale", value.coerceIn(0.75f, 1.5f)) }
 
   /** User-customizable 9 favorite emojis for the quick emoji bar. */
   var favoriteEmojis: List<String>

@@ -41,7 +41,15 @@ class AttachmentStore(context: Context) {
 
   data class CacheUsage(
     val imagesBytes: Long, val videosBytes: Long, val audioBytes: Long, val filesBytes: Long,
-    val fullResImagesBytes: Long, val fileCount: Int
+    val fullResImagesBytes: Long, val fileCount: Int, val globalCapBytes: Long
+  ) {
+    val totalBytes: Long get() = imagesBytes + videosBytes + audioBytes + filesBytes
+  }
+
+  /** Effective MB budgets after the global cap scales the per-type ceilings down. */
+  data class BucketCaps(
+    val imagesMb: Int, val fullResMb: Int, val videoMb: Int, val audioMb: Int,
+    val filesMb: Int, val globalMb: Int, val scale: Float
   )
 
   private val dir = File(context.filesDir, "attachments").apply { mkdirs() }
@@ -186,7 +194,8 @@ class AttachmentStore(context: Context) {
         Bucket.FILES -> files += f.length()
       }
     }
-    return CacheUsage(images, videos, audio, files, fullres, count)
+    return CacheUsage(images, videos, audio, files, fullres, count,
+      MB(AppDeps.account.cacheGlobalMb).coerceAtLeast(1L))
   }
 
   /**
@@ -195,6 +204,24 @@ class AttachmentStore(context: Context) {
    * image is deleted; video and files are simply evicted oldest-first. Pointers stay in
    * the DB on eviction so the media re-downloads when it's viewed again.
    */
+  /** Per-type caps are ceilings; the global budget is the promise. When the configured
+   * ceilings overflow it, every cap is scaled down by the same factor so the mix keeps
+   * its shape and the sum can never exceed the global number. */
+  fun effectiveCaps(acct: com.wearosignal.app.account.AccountStore): BucketCaps {
+    val g = acct.cacheGlobalMb
+    val sum = acct.cacheImageMb + acct.cacheVideoMb + acct.cacheAudioMb + acct.cacheFileMb
+    val scale = if (sum > g) g.toFloat() / sum else 1f
+    fun sc(v: Int) = maxOf(10, (v * scale).toInt())
+    return BucketCaps(
+      imagesMb = sc(acct.cacheImageMb),
+      fullResMb = minOf(sc(acct.cacheFullResMb), sc(acct.cacheImageMb)),
+      videoMb = sc(acct.cacheVideoMb),
+      audioMb = sc(acct.cacheAudioMb),
+      filesMb = sc(acct.cacheFileMb),
+      globalMb = g, scale = scale
+    )
+  }
+
   fun maintenance() {
     val db = AppDeps.database.writableDatabase
     val referenced = mutableSetOf<String>()
@@ -212,11 +239,12 @@ class AttachmentStore(context: Context) {
     val live = (dir.listFiles() ?: return).filter { bucketOf(it.name) != null }.sortedBy { it.lastModified() }
 
     val acct = AppDeps.account
-    val videoCap = MB(acct.cacheVideoMb)
-    val audioCap = MB(acct.cacheAudioMb)
-    val filesCap = MB(acct.cacheFileMb)
-    val imagesCap = MB(acct.cacheImageMb)
-    val fullResCap = minOf(MB(acct.cacheFullResMb), imagesCap)
+    val caps = effectiveCaps(acct)
+    val videoCap = MB(caps.videoMb)
+    val audioCap = MB(caps.audioMb)
+    val filesCap = MB(caps.filesMb)
+    val imagesCap = MB(caps.imagesMb)
+    val fullResCap = MB(caps.fullResMb)
 
     // Video + files: evict oldest until under cap.
     for ((cap, bucket) in listOf(
@@ -263,6 +291,29 @@ class AttachmentStore(context: Context) {
       originals.remove(orig)
       val small = downscale(orig)
       if (small == null) { evict(orig) } else { downscaled += small; total = total - orig.length() + small.length() }
+    }
+
+    // C. Global budget: beats every per-type ceiling. Oldest file across all buckets goes
+    // first; original images get one downscale chance before deletion.
+    val globalCap = MB(caps.globalMb)
+    val remain = (dir.listFiles() ?: return)
+      .filter { bucketOf(it.name) != null }.sortedBy { it.lastModified() }.toMutableList()
+    var sum = remain.sumOf { it.length() }
+    while (sum > globalCap) {
+      val v = remain.firstOrNull() ?: break
+      remain.removeAt(0)
+      if (bucketOf(v.name) == Bucket.IMAGES && !v.name.contains(".ds.")) {
+        val small = downscale(v)
+        if (small != null) {
+          sum = sum - v.length() + small.length()
+          remain += small
+          remain.sortBy { it.lastModified() }
+          continue
+        }
+      }
+      sum -= v.length()
+      v.delete()
+      db.execSQL("UPDATE messages SET attachment_path = NULL WHERE attachment_path = ?", arrayOf(v.path))
     }
   }
 

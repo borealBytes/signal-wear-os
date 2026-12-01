@@ -59,9 +59,34 @@ class MainActivity : ComponentActivity() {
     applyScreenshotProtection()
     setContent {
       MaterialTheme {
-        WearSignalNavHost()
+        var unlockedNow by androidx.compose.runtime.remember {
+          androidx.compose.runtime.mutableStateOf(AppLock.unlocked)
+        }
+        val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+          val obs = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && AppDeps.account.hasPin) {
+              AppLock.unlocked = false   // belt-and-braces: re-arm even when onPause raced a relaunch
+            }
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) unlockedNow = AppLock.unlocked
+          }
+          lifecycleOwner.lifecycle.addObserver(obs)
+          onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+        }
+        val needsPin = AppDeps.account.hasPin
+        if (needsPin && !unlockedNow) {
+          AppLockScreen(onUnlock = { unlockedNow = true }, onWiped = { unlockedNow = false })
+        } else {
+          WearSignalNavHost()
+        }
       }
     }
+  }
+
+  /** Signal-style: leaving the foreground always re-arms the PIN gate. */
+  override fun onPause() {
+    super.onPause()
+    if (AppDeps.account.hasPin) AppLock.unlocked = false
   }
 
   /** Re-read at every resume so toggling Settings ▸ Screenshot security takes effect app-wide. */

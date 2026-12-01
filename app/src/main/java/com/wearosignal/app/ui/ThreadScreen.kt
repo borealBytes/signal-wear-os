@@ -9,7 +9,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import com.wearosignal.app.AppDeps
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
@@ -17,6 +20,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.withTimeoutOrNull
@@ -42,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +75,8 @@ import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.CircularProgressIndicator
 import androidx.wear.compose.material.Icon
 import androidx.wear.compose.material.MaterialTheme
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
+import androidx.wear.compose.foundation.rotary.rotaryScrollable
 import androidx.wear.compose.material.Text
 import com.wearosignal.app.R
 import com.wearosignal.app.messages.MessageRow
@@ -165,7 +172,18 @@ fun ThreadScreen(
   // The home orb's 'talk' action bumps this counter; >0 opens the recorder here.
   LaunchedEffect(voiceRequest) { if (voiceRequest > 0) startVoiceRecording() }
   Box(modifier = Modifier.fillMaxSize()) {
-    ScalingLazyColumn(state = listState) {
+    val pinch = remember { mutableFloatStateOf(AppDeps.account.uiTextScale) }
+    LaunchedEffect(pinch.floatValue) { AppDeps.account.uiTextScale = pinch.floatValue }
+    val rotaryBehavior = RotaryScrollableDefaults.behavior(scrollableState = listState)
+    val rotFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { rotFocus.requestFocus() } }
+    ScaledUi(pinch.floatValue) {
+    ScalingLazyColumn(
+      state = listState,
+      modifier = Modifier
+        .pinchTextScale { f -> pinch.floatValue = (pinch.floatValue * f).coerceIn(0.75f, 1.5f) }
+        .focusRequester(rotFocus).focusable().rotaryScrollable(rotaryBehavior, rotFocus, false)
+    ) {
       item {
         val selfChat = peer == com.wearosignal.app.AppDeps.account.aci?.toString()
         Text(
@@ -251,6 +269,8 @@ fun ThreadScreen(
         onDismiss = { showChatSettings = false }
       )
     }
+    }
+
     fullImagePath?.let { path ->
       val bmp = remember(path) { AppDeps.attachments.decodeForDisplay(path)?.asImageBitmap() }
       Box(

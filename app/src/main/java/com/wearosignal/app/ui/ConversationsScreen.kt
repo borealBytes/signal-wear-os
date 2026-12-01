@@ -32,6 +32,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
+import androidx.wear.compose.foundation.rotary.rotaryScrollable
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
@@ -76,7 +83,18 @@ fun ConversationsScreen(
         )
       )
   ) {
-    ScalingLazyColumn(state = listState) {
+    val pinch = remember { mutableFloatStateOf(com.wearosignal.app.AppDeps.account.uiTextScale) }
+    LaunchedEffect(pinch.floatValue) { com.wearosignal.app.AppDeps.account.uiTextScale = pinch.floatValue }
+    val rotaryBehavior = RotaryScrollableDefaults.snapBehavior(listState)
+    val rotFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { rotFocus.requestFocus() } }
+    ScaledUi(pinch.floatValue) {
+    ScalingLazyColumn(
+      state = listState,
+      modifier = Modifier
+        .pinchTextScale { f -> pinch.floatValue = (pinch.floatValue * f).coerceIn(0.75f, 1.5f) }
+        .focusRequester(rotFocus).focusable().rotaryScrollable(rotaryBehavior, rotFocus, false)
+    ) {
       item {
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
@@ -212,6 +230,7 @@ fun ConversationsScreen(
 
       // Clearance so scrolled content never hides behind the floating orb
       item { Spacer(modifier = Modifier.height(52.dp)) }
+    }
     }
 
     selectedForMenu?.let { target ->

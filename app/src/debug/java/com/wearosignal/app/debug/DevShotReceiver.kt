@@ -55,6 +55,12 @@ class DevShotReceiver : BroadcastReceiver() {
       com.wearosignal.app.AppDeps.account.screenshotProtectionEnabled = what == "on"
       Log.i(TAG, "SwoShot sec=$what")
     }
+    intent.getStringExtra("pin")?.let { v ->
+      if (v == "clear") com.wearosignal.app.AppDeps.account.clearPin()
+      else com.wearosignal.app.AppDeps.account.setPin(v.filter { it.isDigit() })
+      com.wearosignal.app.ui.AppLock.unlocked = true
+      Log.i(TAG, "SwoPin ok")
+    }
     intent.getStringExtra("maint")?.let {
       android.os.Handler(android.os.Looper.getMainLooper()).post {
         try {

@@ -135,6 +135,10 @@ fun StatusScreen(
       }
 
       item {
+        PinCard()
+      }
+
+      item {
         GlassToggleCard(
           title = stringResource(R.string.status_notifications),
           subtitle = if (backgroundPolling) {
@@ -550,6 +554,87 @@ private fun MainButtonPreview(
  * Media-cache settings: live per-bucket usage plus −/+ steppers for the four budgets
  * (images, full-res window, video, files). Saving runs the cache policy immediately.
  */
+/** Optional Signal-style app-lock PIN: PBKDF2 verifier in prefs, keypad entry, change/remove. */
+@Composable
+private fun PinCard() {
+  val account = AppDeps.account
+  var hasPin by remember { mutableStateOf(account.hasPin) }
+  var stage by remember { mutableStateOf("idle") } // idle | enter | confirm | verify | verify-then-remove
+  var first by remember { mutableStateOf("") }
+  var error by remember { mutableStateOf<String?>(null) }
+  Column(
+    modifier = Modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(14.dp))
+      .background(Color(0xE6141A24))
+      .padding(10.dp)
+  ) {
+    Text(
+      text = stringResource(R.string.conversations_settings) + " \u00b7 App lock",
+      style = MaterialTheme.typography.title3,
+      color = GlassColors.AccentCyan
+    )
+    if (stage == "idle") {
+      Text(
+        text = if (hasPin) "PIN protects this app on every opening."
+        else "Optional 4\u20138 digit PIN, like Signal. The app re-locks whenever it goes to the background.",
+        style = MaterialTheme.typography.caption2,
+        color = GlassColors.TextSecondary
+      )
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+      ) {
+        Chip(
+          label = { Text(if (hasPin) "Change" else "Set PIN") },
+          onClick = { stage = if (hasPin) "verify" else "enter"; first = ""; error = null },
+          colors = ChipDefaults.secondaryChipColors()
+        )
+        if (hasPin) {
+          Chip(
+            label = { Text("Remove") },
+            onClick = { stage = "verify-then-remove"; first = ""; error = null },
+            colors = ChipDefaults.secondaryChipColors()
+          )
+        }
+      }
+    } else {
+      PinPad(
+        prompt = when (stage) {
+          "enter" -> "Choose a PIN"
+          "confirm" -> "Repeat the PIN"
+          "verify", "verify-then-remove" -> "Enter current PIN"
+          else -> ""
+        },
+        error = error,
+        onSubmit = { pin ->
+          when (stage) {
+            "enter" -> { first = pin; stage = "confirm"; error = null }
+            "confirm" -> {
+              if (pin == first) {
+                account.setPin(pin); hasPin = true; stage = "idle"; error = null
+              } else { error = "Didn\u2019t match \u2014 start again"; stage = "enter"; first = "" }
+            }
+            "verify", "verify-then-remove" -> {
+              if (account.checkPin(pin)) {
+                if (stage == "verify-then-remove") { account.clearPin(); hasPin = false }
+                else account.setPin(pin)
+                stage = "idle"; error = null
+              } else error = "Wrong PIN"
+            }
+          }
+        }
+      )
+      Chip(
+        label = { Text("Cancel") },
+        onClick = { stage = "idle"; error = null },
+        colors = ChipDefaults.secondaryChipColors(),
+        modifier = Modifier.padding(top = 4.dp)
+      )
+    }
+  }
+}
+
 @Composable
 private fun StorageCard() {
   val scope = rememberCoroutineScope()
@@ -559,13 +644,16 @@ private fun StorageCard() {
   var video by remember { mutableIntStateOf(account.cacheVideoMb) }
   var audio by remember { mutableIntStateOf(account.cacheAudioMb) }
   var files by remember { mutableIntStateOf(account.cacheFileMb) }
+  var total by remember { mutableIntStateOf(account.cacheGlobalMb) }
   var usage by remember { mutableStateOf(AppDeps.attachments.usage()) }
+  var caps by remember { mutableStateOf(AppDeps.attachments.effectiveCaps(account)) }
   fun apply(budgets: () -> Unit) {
     scope.launch {
       budgets()
       withContext(Dispatchers.IO) {
         AppDeps.attachments.maintenance()
         usage = AppDeps.attachments.usage()
+        caps = AppDeps.attachments.effectiveCaps(account)
       }
     }
   }
@@ -614,7 +702,7 @@ private fun StorageCard() {
         Box(
           contentAlignment = Alignment.Center,
           modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1A1D22))
-            .clickable { val v = (value - 10).coerceIn(10, 400); onChange(v); apply { } }
+            .clickable { val v = (value - 10).coerceIn(10, 2000); onChange(v); apply { } }
         ) { Text("\u2212", color = Color.White, style = MaterialTheme.typography.title3) }
         Text(
           text = " $value MB ",
@@ -625,7 +713,7 @@ private fun StorageCard() {
         Box(
           contentAlignment = Alignment.Center,
           modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1A1D22))
-            .clickable { val v = (value + 10).coerceIn(10, 400); onChange(v); apply { } }
+            .clickable { val v = (value + 10).coerceIn(10, 2000); onChange(v); apply { } }
         ) { Text("+", color = Color.White, style = MaterialTheme.typography.title3) }
       }
     }
@@ -642,11 +730,20 @@ private fun StorageCard() {
       style = MaterialTheme.typography.title3,
       color = GlassColors.AccentCyan
     )
-    bucketBar("Images", usage.imagesBytes, images)
-    bucketBar("\u2514 full-res newest", usage.fullResImagesBytes, fullres)
-    bucketBar("Video", usage.videosBytes, video)
-    bucketBar("Voice notes", usage.audioBytes, audio)
-    bucketBar("Files & stickers", usage.filesBytes, files)
+    bucketBar("Total (all media)", usage.totalBytes, caps.globalMb)
+    bucketBar("Images", usage.imagesBytes, caps.imagesMb)
+    bucketBar("\u2514 full-res newest", usage.fullResImagesBytes, caps.fullResMb)
+    bucketBar("Video", usage.videosBytes, caps.videoMb)
+    bucketBar("Voice notes", usage.audioBytes, caps.audioMb)
+    bucketBar("Files & stickers", usage.filesBytes, caps.filesMb)
+    if (caps.scale < 0.999f) {
+      Text(
+        text = "Total budget tight \u2014 caps scaled to ${(caps.scale * 100).toInt()}%",
+        style = MaterialTheme.typography.caption3,
+        color = GlassColors.TextSecondary
+      )
+    }
+    stepper("Total cap", total) { v -> total = v; apply { account.cacheGlobalMb = v } }
     stepper("Images cap", images) { v -> images = v; apply { account.cacheImageMb = v } }
     stepper("Full-res window", fullres) { v -> fullres = v; apply { account.cacheFullResMb = v } }
     stepper("Video cap", video) { v -> video = v; apply { account.cacheVideoMb = v } }
