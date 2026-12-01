@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/icon/icon.png" alt="Signal Wear OS" width="128" />
-</p>
+![Signal Wear OS](docs/hero.png)
 
 # Signal Wear OS
 
