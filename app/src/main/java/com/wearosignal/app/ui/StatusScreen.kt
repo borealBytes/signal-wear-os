@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
+import com.wearosignal.app.account.AccountStore
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import android.view.WindowManager
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -75,6 +78,8 @@ fun StatusScreen(
   var mainPosition by remember { mutableStateOf(account.orbPosition) }
   var notifPreview by remember { mutableStateOf(account.notificationPreview) }
   var screenshotProtection by remember { mutableStateOf(account.screenshotProtectionEnabled) }
+  val dialSlots = remember { account.dialEmojis.toMutableStateList() }
+  var editingSlot by remember { mutableStateOf<Int?>(null) }
   var override by remember { mutableStateOf(account.phoneConnectedOverride) }
   var confirmClearChats by remember { mutableStateOf(false) }
   var confirmUnlink by remember { mutableStateOf(false) }
@@ -236,6 +241,84 @@ fun StatusScreen(
             }
           }
         )
+      }
+
+      // ── Reaction dial (fork section, owner 2026-12-02: "in the settings you should be
+      // able to set which emojis are built into the planets") ────────────────────────────
+      item {
+        val pool = (AccountStore.DEFAULT_DIAL_EMOJIS + AccountStore.DEFAULT_FAVORITE_EMOJIS).distinct()
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+          Text(
+            text = stringResource(R.string.status_dial_title),
+            style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
+            color = Color.White
+          )
+          Spacer(modifier = Modifier.height(4.dp))
+          Text(
+            text = stringResource(R.string.status_dial_desc),
+            style = MaterialTheme.typography.caption3,
+            color = GlassColors.TextSecondary
+          )
+          Spacer(modifier = Modifier.height(10.dp))
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            dialSlots.forEachIndexed { i, e ->
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                  .size(38.dp)
+                  .clip(CircleShape)
+                  .background(if (i == editingSlot) Color(0xFF1E2A44) else Color(0x33FFFFFF), CircleShape)
+                  .border(
+                    if (i == editingSlot) 2.dp else 1.dp,
+                    if (i == editingSlot) GlassColors.AccentCyan else Color(0x33FFFFFF), CircleShape
+                  )
+                  .clickable { editingSlot = i }
+              ) { Text(text = e, fontSize = 18.sp) }
+            }
+          }
+          Spacer(modifier = Modifier.height(8.dp))
+          pool.chunked(7).forEach { rowE ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+              rowE.forEach { e ->
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(if (e == pool.getOrNull(editingSlot ?: -1)) Color(0x337A9CC6) else Color(0x22FFFFFF))
+                    .clickable {
+                      val slot = editingSlot ?: 0
+                      dialSlots[slot] = e
+                      account.dialEmojis = dialSlots
+                    }
+                ) { Text(text = e, fontSize = 14.sp) }
+              }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+          }
+          Text(
+            text = stringResource(R.string.status_dial_reset),
+            style = MaterialTheme.typography.caption3.copy(fontWeight = FontWeight.Bold),
+            color = GlassColors.AccentCyan,
+            modifier = Modifier
+              .align(Alignment.CenterHorizontally)
+              .clickable {
+                dialSlots.clear()
+                dialSlots += AccountStore.DEFAULT_DIAL_EMOJIS
+                account.dialEmojis = dialSlots
+                editingSlot = null
+              }
+          )
+        }
       }
 
       // ── Main button (fork section, orb-redesign) ─────────────────────────────

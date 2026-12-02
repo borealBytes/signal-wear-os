@@ -99,6 +99,9 @@
     <string name="status_screenshots">Screenshot security</string>
     <string name="status_screenshots_on_desc">Screenshots blocked (Signal-style)</string>
     <string name="status_screenshots_off_desc">Screenshots allowed — debug mode for adb/agents</string>
+    <string name="status_dial_title">Reaction dial</string>
+    <string name="status_dial_desc">Your six orbit planets. Tap a slot, then an emoji to replace it.</string>
+    <string name="status_dial_reset">Reset to defaults</string>
   <string name="notif_preview_section">Notification previews</string>
   <string name="notif_preview_full">All</string>
   <string name="notif_preview_who">Who</string>

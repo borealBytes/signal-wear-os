@@ -314,6 +314,17 @@ class AccountStore(context: Context) {
     get() = prefs.getBoolean("screenshot_protection", true)
     set(value) = prefs.edit { putBoolean("screenshot_protection", value) }
 
+  /**
+   * The reaction dial's orbiting emoji, in ring order (owner 2026-12-02: customisable — the
+   * dial always leads with ＋ then ❌-cancel, then exactly these, then 💥 on own messages).
+   * Settings ▸ Reaction dial edits slots in place; corrupt/blank entries fall back to defaults.
+   */
+  var dialEmojis: List<String>
+    get() = prefs.getString("dial_emojis", null)
+      ?.split(',')?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }
+      ?: DEFAULT_DIAL_EMOJIS
+    set(value) = prefs.edit { putString("dial_emojis", value.take(6).joinToString(",")) }
+
   /** Per-chat notification mute (overrides global notifications for this chat). */
   fun isChatMuted(peer: String): Boolean = prefs.getBoolean("chat_muted_$peer", false)
   fun setChatMuted(peer: String, muted: Boolean) = prefs.edit { putBoolean("chat_muted_$peer", muted) }
@@ -337,6 +348,9 @@ class AccountStore(context: Context) {
     val ORB_POSITIONS = setOf("bottom-left", "bottom-center", "bottom-right")
     val NOTIF_LEVELS = setOf("full", "sender", "body", "none")
     val DEFAULT_FAVORITE_EMOJIS = listOf("👍", "❤️", "😂", "😊", "🙏", "👌", "🔥", "😢", "🎉")
+    // Reaction-dial orbit planets, in ring order (owner picks these in Settings ▸ Reaction dial;
+    // 💯 first — "that's the one I use a lot", owner 2026-12-02).
+    val DEFAULT_DIAL_EMOJIS = listOf("💯", "❤️", "👎", "😂", "😮", "😢")
     val DEFAULT_QUICK_REPLIES = listOf("Ok 👍", "Ya voy", "En un momento", "Gracias", "Te llamo luego")
   }
 }
