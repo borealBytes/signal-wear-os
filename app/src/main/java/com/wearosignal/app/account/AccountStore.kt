@@ -348,9 +348,11 @@ class AccountStore(context: Context) {
     val ORB_POSITIONS = setOf("bottom-left", "bottom-center", "bottom-right")
     val NOTIF_LEVELS = setOf("full", "sender", "body", "none")
     val DEFAULT_FAVORITE_EMOJIS = listOf("👍", "❤️", "😂", "😊", "🙏", "👌", "🔥", "😢", "🎉")
-    // Reaction-dial orbit planets, in ring order (owner picks these in Settings ▸ Reaction dial;
-    // 💯 first — "that's the one I use a lot", owner 2026-12-02).
-    val DEFAULT_DIAL_EMOJIS = listOf("💯", "❤️", "👎", "😂", "😮", "😢")
+    // Reaction-dial orbit planets (owner picks them in Settings ▸ Reaction dial). SEATS:
+    // slot 1 sits straight BELOW the center thumb (default 👎 — "go down is thumbs-down"),
+    // slots 2-5 ride the east arc, slot 6 takes the old 🔑 seat at the west (default 💯 —
+    // "replace the key with the 100", owner 2026-12-02).
+    val DEFAULT_DIAL_EMOJIS = listOf("👎", "❤️", "😂", "😮", "😢", "💯")
     val DEFAULT_QUICK_REPLIES = listOf("Ok 👍", "Ya voy", "En un momento", "Gracias", "Te llamo luego")
   }
 }
