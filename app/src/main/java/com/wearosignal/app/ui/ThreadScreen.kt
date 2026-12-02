@@ -16,10 +16,21 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.delay
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.geometry.Offset
@@ -93,7 +104,10 @@ private val INCOMING_BUBBLE = Color(0xFF1A1D22)
 private val HERMES_SELF = Color(0xFF1E2A44)
 private val HERMES_STAMP = Color(0xFF7A9CC6)
 /** The fixed reaction palette (Signal's defaults) — a full emoji picker is unusable at watch size. */
-private val REACTION_EMOJIS = listOf("❤️", "👍", "👎", "😂", "😮", "😢")
+// Owner ruling 2026-12-02: thumbs-up is the default reply (it is where the finger lands);
+// the ring carries the rest of Signal’s six, the delete pair and the “+” — full 360°.
+private val CENTER_REACTION = "👍"
+private val REACTION_EMOJIS = listOf("❤️", "👎", "😂", "😮", "😢")
 /**
  * One conversation as a chat: own messages right in the accent colour, incoming left;
  * group messages carry the sender's avatar and colour. Opens scrolled to the latest.
@@ -133,7 +147,9 @@ fun ThreadScreen(
   var reactingTo by remember { mutableStateOf<MessageRow?>(null) }
   var dialOrigin by remember { mutableStateOf(Offset.Zero) }
   var dialPointer by remember { mutableStateOf(Offset.Zero) }
-  var dialTier by remember { mutableIntStateOf(1) }
+  var dialHover by remember { mutableStateOf<String?>(null) }
+  var dialHoverAt by remember { mutableLongStateOf(0L) }
+  var dialFill by remember { mutableFloatStateOf(0f) }
   val densityPx = LocalDensity.current.density
   fun fireDial(msg: MessageRow, id: String?) {
     when {
@@ -143,6 +159,14 @@ fun ThreadScreen(
       id == "delMe" -> onDeleteForMe(msg)
       id == "delAll" -> onDeleteForEveryone(msg)
     }
+  }
+  // Rim-fill ticker for the hovered planet: same half-second contract as hold-to-call.
+  LaunchedEffect(dialHover) {
+    while (dialHover != null) {
+      dialFill = ((android.os.SystemClock.uptimeMillis() - dialHoverAt) / 500f).coerceIn(0f, 1f)
+      delay(30)
+    }
+    dialFill = 0f
   }
   var showVoiceRecorder by remember { mutableStateOf(false) }
   var showChatSettings by remember { mutableStateOf(false) }
@@ -171,7 +195,10 @@ fun ThreadScreen(
   }
   // The home orb's 'talk' action bumps this counter; >0 opens the recorder here.
   LaunchedEffect(voiceRequest) { if (voiceRequest > 0) startVoiceRecording() }
-  Box(modifier = Modifier.fillMaxSize()) {
+  Box(modifier = Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+    android.util.Log.d("SwoKeys", "thread key: ${e.key} type=${e.type}")
+    false
+  }) {
     val pinch = remember { mutableFloatStateOf(AppDeps.account.uiTextScale) }
     LaunchedEffect(pinch.floatValue) { AppDeps.account.uiTextScale = pinch.floatValue }
     val rotaryBehavior = RotaryScrollableDefaults.behavior(scrollableState = listState)
@@ -213,20 +240,21 @@ fun ThreadScreen(
               reactingTo = message
               dialOrigin = origin
               dialPointer = origin
-              dialTier = 1
+              dialHover = "e:$CENTER_REACTION"   // the finger lands ON the thumbs-up
+              dialHoverAt = android.os.SystemClock.uptimeMillis()
             },
             onDialDrag = { pos ->
               dialPointer = pos
-              if (dialTier == 1 &&
-                  dialHitTest(dialOrigin, pos, 1, densityPx, message.fromSelf) == "emoji") dialTier = 2
+              val id = dialHitTest(dialOrigin, pos, densityPx, message.fromSelf)
+              if (id != dialHover) { dialHover = id; dialHoverAt = android.os.SystemClock.uptimeMillis() }
             },
             onDialRelease = {
               val msg = reactingTo
-              if (msg != null && (dialPointer - dialOrigin).getDistance() > 12f * densityPx) {
-                val id = dialHitTest(dialOrigin, dialPointer, dialTier, densityPx, msg.fromSelf)
-                reactingTo = null
-                fireDial(msg, id)
-              }
+              val id = dialHover
+              val held = id != null && android.os.SystemClock.uptimeMillis() - dialHoverAt >= 500L
+              // Fill completed over a planet: fire and dismiss. Anything else RELEASES THE DIAL
+              // OPEN (owner's gesture-mode flow: long-press to pop, then taps to choose).
+              if (id != null && held) { reactingTo = null; fireDial(msg!!, id) }
             },
             onPlayVideo = { path -> playingVideoPath = path },
             onPlayImage = { path -> fullImagePath = path }
@@ -299,13 +327,12 @@ fun ThreadScreen(
       ReactionDial(
         origin = dialOrigin,
         pointer = dialPointer,
-        tier = dialTier,
+        hover = dialHover,
+        fill = dialFill,
         densityPx = densityPx,
         myReaction = message.myReaction,
         canDeleteAll = message.fromSelf,
-        onSelect = { id ->
-          if (id == "emoji") dialTier = 2 else { reactingTo = null; fireDial(message, id) }
-        },
+        onSelect = { id -> reactingTo = null; fireDial(message, id) },
         onDismiss = { reactingTo = null }
       )
     }
@@ -403,74 +430,86 @@ private fun ChatSettingsOverlay(
 // (emotions ▲, delete-for-me ◤, delete-for-everyone ◥). Sliding onto the emotions node
 // blooms a second arc of the six quick emojis plus a '+' (full emoji input). Release
 // over a node to fire it — a little popup, no scrim, no canned-reply rows anywhere.
-private class DialNode(val id: String, val center: Offset, val label: String)
-private fun dialNodes(origin: Offset, tier: Int, densityPx: Float, canDeleteAll: Boolean): List<DialNode> {
+private class DialNode(val id: String, val center: Offset, val label: String, val big: Boolean = false)
+/**
+ * One-tier dial (owner ruling 2026-12-02): the DEFAULT planet (thumbs-up) sits exactly at
+ * the anchor — where the finger lands / the fist focuses — and every other planet orbits a
+ * FULL 360° circle around it. No more half-circle, no tier 2. The delete pair mirrors
+ * Signal's six + the "+" node, evenly spread, starting at 12 o'clock.
+ */
+private fun dialNodes(origin: Offset, densityPx: Float, canDeleteAll: Boolean): List<DialNode> {
   val list = ArrayList<DialNode>()
-  fun arc(deg: Double, rDp: Float) = Offset(
-    origin.x + (rDp * densityPx * Math.cos(Math.toRadians(deg))).toFloat(),
-    origin.y - (rDp * densityPx * Math.sin(Math.toRadians(deg))).toFloat()
-  )
-  if (tier == 1) {
-    list += DialNode("emoji", arc(90.0, 46f), "\u2764\ufe0f")
-    list += DialNode("delMe", arc(150.0, 46f), "\ud83d\uddd1")
-    if (canDeleteAll) list += DialNode("delAll", arc(30.0, 46f), "\ud83d\udca5")
-  } else {
-    val angles = doubleArrayOf(30.0, 50.0, 70.0, 90.0, 110.0, 130.0, 150.0)
-    val ids = REACTION_EMOJIS + listOf("+")
-    ids.forEachIndexed { idx, e ->
-      val id = if (e == "+") "plus" else "e:$e"
-      list += DialNode(id, arc(angles[idx], 62f), if (e == "+") "\uff0b" else e)
-    }
+  list += DialNode("e:$CENTER_REACTION", origin, CENTER_REACTION, big = true)
+  val ring: List<Pair<String, String>> =
+    REACTION_EMOJIS.map { "e:$it" to it } +
+      ("🔑" to "🔑").let { listOf("delMe" to it.second) } +
+      (if (canDeleteAll) listOf("delAll" to "💥") else emptyList()) +
+      listOf("plus" to "＋")
+  val n = ring.size
+  val r = 62f * densityPx
+  ring.forEachIndexed { idx, (id, label) ->
+    val deg = Math.toRadians(-90.0 + idx * 360.0 / n)
+    list += DialNode(id, Offset(origin.x + (r * Math.cos(deg)).toFloat(),
+                                origin.y + (r * Math.sin(deg)).toFloat()), label)
   }
   return list
 }
-private fun dialHitTest(origin: Offset, pointer: Offset, tier: Int, densityPx: Float, canDeleteAll: Boolean?): String? {
-  val r = 26f * densityPx
-  return dialNodes(origin, tier, densityPx, canDeleteAll == true)
-    .firstOrNull { (it.center - pointer).getDistance() < r }?.id
-}
+private fun dialHitTest(origin: Offset, pointer: Offset, densityPx: Float, canDeleteAll: Boolean): String? =
+  dialNodes(origin, densityPx, canDeleteAll).firstOrNull {
+    (it.center - pointer).getDistance() < (if (it.big) 26f else 22f) * densityPx
+  }?.id
 @Composable
 private fun ReactionDial(
   origin: Offset,
   pointer: Offset,
-  tier: Int,
+  hover: String?,
+  fill: Float,
   densityPx: Float,
   myReaction: String?,
   canDeleteAll: Boolean,
   onSelect: (String) -> Unit,
   onDismiss: () -> Unit
 ) {
-  val nodes = dialNodes(origin, tier, densityPx, canDeleteAll)
-  Box(modifier = Modifier.fillMaxSize().clickable(onClick = onDismiss)) {
-    // faint stem dot marking the touch point
-    Box(
-      modifier = Modifier
-        .offset(x = with(LocalDensity.current) { origin.x.toDp() } - 3.dp,
-                y = with(LocalDensity.current) { origin.y.toDp() } - 3.dp)
-        .size(6.dp)
-        .background(Color(0x66FFFFFF), CircleShape)
-    )
+  val nodes = dialNodes(origin, densityPx, canDeleteAll)
+  Box(modifier = Modifier.fillMaxSize()
+        .onPreviewKeyEvent { e ->
+          android.util.Log.d("SwoKeys", "dial key: ${e.key} type=${e.type}")
+          false
+        }
+        .clickable(onClick = onDismiss)) {
     nodes.forEach { n ->
-      val hot = (n.center - pointer).getDistance() < 26f * densityPx
-      val highlighted = (n.id.startsWith("e:") && n.id.substring(2) == myReaction)
+      val dp = if (n.big) 24.dp else 18.dp
+      val hot = n.id == hover
+      val mine = n.id.startsWith("e:") && n.id.substring(2) == myReaction
       Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
           .offset(
-            x = with(LocalDensity.current) { n.center.x.toDp() } - 16.dp,
-            y = with(LocalDensity.current) { n.center.y.toDp() } - 16.dp
+            x = with(LocalDensity.current) { n.center.x.toDp() } - dp,
+            y = with(LocalDensity.current) { n.center.y.toDp() } - dp
           )
-          .size(32.dp)
+          .size(dp * 2)
           .clip(CircleShape)
-          .background(if (hot || highlighted) Color(0xFF1E2A44) else Color(0xE6141A24))
+          .background(if (hot || mine) Color(0xFF1E2A44) else Color(0xE6141A24))
           .clickable { onSelect(n.id) }
           .border(
-            if (hot || highlighted) 2.dp else 1.dp,
-            if (hot || highlighted) GlassColors.AccentCyan else Color(0x33FFFFFF),
+            if (hot || mine) 2.dp else 1.dp,
+            if (hot) GlassColors.AccentCyan else if (mine) GlassColors.AccentCyan else Color(0x33FFFFFF),
             CircleShape
           )
       ) {
-        Text(text = n.label, style = MaterialTheme.typography.title3, fontSize = 14.sp)
+        Text(text = n.label, style = MaterialTheme.typography.title3, fontSize = if (n.big) 18.sp else 14.sp)
+        if (hot && fill > 0f) {
+          Canvas(modifier = Modifier.size(dp * 2)) {
+            val pad = 3.dp.toPx()
+            drawArc(
+              color = GlassColors.AccentCyan, startAngle = -90f, sweepAngle = 360f * fill,
+              useCenter = false,
+              topLeft = Offset(pad, pad), size = Size(size.width - 2 * pad, size.height - 2 * pad),
+              style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+            )
+          }
+        }
       }
     }
   }
@@ -619,6 +658,7 @@ private fun MessageBubble(
 ) {
   val fromSelf = message.fromSelf
   var bubbleRoot by remember { mutableStateOf(Offset.Zero) }
+  var bubbleSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
   val bubbleShape = if (fromSelf) {
     RoundedCornerShape(14.dp, 14.dp, 4.dp, 14.dp)
   } else {
@@ -656,7 +696,19 @@ private fun MessageBubble(
         Column(
           horizontalAlignment = Alignment.End,
           modifier = Modifier
-            .onGloballyPositioned { bubbleRoot = it.positionInRoot() }
+            .onGloballyPositioned {
+              bubbleRoot = it.positionInRoot(); bubbleSize = it.size
+            }
+            // Universal-gestures contract (swo.18): bubbles are focus stops — tap steps
+            // between them, and the activate gesture (fist) pops the reaction dial at the
+            // bubble centre with the thumbs-up pre-hovered, exactly like touch.
+            .focusable()
+            .semantics {
+              onClick(label = null) {
+                onLongPress(bubbleRoot + Offset(bubbleSize.width / 2f, bubbleSize.height / 2f))
+                true
+              }
+            }
             .clip(bubbleShape)
             .background(if (fromSelf) HERMES_SELF else INCOMING_BUBBLE)
             .pointerInput(Unit) {

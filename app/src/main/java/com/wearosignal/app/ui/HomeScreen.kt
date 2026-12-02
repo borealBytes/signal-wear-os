@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -79,7 +82,10 @@ fun HomeScreen(
       .background(Brush.radialGradient(colors = listOf(Color(0xFF0E1729), Color(0xFF000000))))
   ) {
     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-      Box(modifier = Modifier.fillMaxSize()) {
+      Box(modifier = Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+        android.util.Log.d("SwoKeys", "home key: ${e.key} type=${e.type}")
+        false
+      }) {
         if (page == 0) listPage() else threadPage()
       }
     }
