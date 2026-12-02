@@ -145,6 +145,8 @@ dependencies {
   implementation(project(":core:network"))
 
   implementation(libs.libsignal.android)
+  // swo.15: real voice calls — engine + bundled WebRTC natives (arm64-v8a, x86_64).
+  implementation(libs.ringrtc)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.play.services)
 
