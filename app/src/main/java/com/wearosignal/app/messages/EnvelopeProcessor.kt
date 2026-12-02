@@ -121,6 +121,15 @@ class EnvelopeProcessor(private val messages: MessagesRepository) {
 
     // Sent when we've been messaging this person's PNI: proof that the PNI and the sending ACI
     // are the same account, which lets us fold the two conversations into one.
+    // swo.15: call signaling is engine traffic, never thread content.
+    content.callMessage?.let { call ->
+      com.wearosignal.app.call.CallEngine.onCallMessage(
+        sourceServiceId, result.metadata.sourceDeviceId, call,
+        envelope.serverTimestamp ?: serverDeliveredTimestamp, serverDeliveredTimestamp
+      )
+      return null
+    }
+
     content.pniSignatureMessage?.let { handlePniSignature(sourceServiceId, it) }
 
     content.dataMessage?.let { data ->

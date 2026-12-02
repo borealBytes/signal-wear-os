@@ -483,7 +483,7 @@ fun WearSignalNavHost() {
       if (target == null) {
         LaunchedEffect(Unit) { navController.popBackStack() }
       } else {
-        CallScreen(title = target.second, onEnd = { navController.popBackStack() })
+        CallScreen(peer = target.first, title = target.second, onEnd = { navController.popBackStack() })
       }
     }
     composable("numberpad") {

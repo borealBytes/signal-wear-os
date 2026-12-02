@@ -124,6 +124,11 @@
   <string name="username_invalid">Invalid username format</string>
   <string name="orb_call">Call</string>
   <string name="call_calling">Calling %1$s\u2026</string>
-  <string name="call_engine_soon">Voice engine lands in the next build \u2014 the dial itself is already armed.</string>
+  <string name="call_incoming_title">Incoming call</string>
+  <string name="call_answer">Answer</string>
+  <string name="call_decline">Decline</string>
+  <string name="call_mute">Mute</string>
+  <string name="call_unmute">Unmute</string>
+  <string name="call_ended">Call ended</string>
   <string name="call_end">End</string>
 </resources>

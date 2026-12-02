@@ -26,6 +26,7 @@ class NotificationPresenter(private val context: Context) {
   companion object {
     private val TAG = Log.tag(NotificationPresenter::class)
     private const val CHANNEL_ID = "messages"
+    const val CHANNEL_CALLS = "calls"
     const val KEY_REPLY_TEXT = "reply_text"
     const val EXTRA_PEER = "peer"
     const val EXTRA_IS_GROUP = "is_group"
@@ -37,7 +38,36 @@ class NotificationPresenter(private val context: Context) {
       enableVibration(true)
       description = "Signal messages received while away from phone"
     }
-    context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    val callsChannel = NotificationChannel(CHANNEL_CALLS, "Calls", NotificationManager.IMPORTANCE_MAX).apply {
+      enableVibration(true)
+      description = "Incoming Signal voice calls — the watch rings on its own"
+    }
+    context.getSystemService(NotificationManager::class.java).apply {
+      createNotificationChannel(channel)
+      createNotificationChannel(callsChannel)
+    }
+  }
+
+  /** Incoming call heads-up (swo.15). The watch rings standalone; this is the glance when the app is away. */
+  fun showIncomingCall(fromName: String) {
+    try {
+      val intent = android.content.Intent(context, Class.forName("com.wearosignal.app.ui.MainActivity")).apply {
+        flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+      }
+      val pi = android.app.PendingIntent.getActivity(context, 0, intent,
+        android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+      context.getSystemService(NotificationManager::class.java).notify(7701, androidx.core.app.NotificationCompat.Builder(context, CHANNEL_CALLS)
+        .setSmallIcon(R.drawable.ic_call)
+        .setContentTitle(context.getString(R.string.call_incoming_title))
+        .setContentText(fromName)
+        .setCategory(android.app.Notification.CATEGORY_CALL)
+        .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MAX)
+        .setContentIntent(pi)
+        .setAutoCancel(true)
+        .build())
+    } catch (t: Throwable) {
+      Log.w(TAG, "incoming-call notification failed", t)
+    }
   }
 
   fun notify(messages: List<EnvelopeProcessor.IncomingMessage>, nameResolver: (String) -> String) {
