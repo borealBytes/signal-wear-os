@@ -150,6 +150,14 @@ fun ThreadScreen(
   var dialHover by remember { mutableStateOf<String?>(null) }
   var dialHoverAt by remember { mutableLongStateOf(0L) }
   var dialFill by remember { mutableFloatStateOf(0f) }
+  // SPIN lane (owner 2026-12-02, same contract as the Hermes orb dial's DialSpin): lateral
+  // travel detents the ring one slot per step and the icons TRAVEL under the finger; a
+  // release while engaged commits whatever is lit. 34dp ref step, 130ms snap.
+  var dialSpinAccum by remember { mutableFloatStateOf(0f) }
+  var dialPhase by remember { mutableFloatStateOf(0f) }
+  var dialEngaged by remember { mutableStateOf(false) }
+  val dialPhaseAnim by androidx.compose.animation.core.animateFloatAsState(
+    dialPhase, androidx.compose.animation.core.tween(130), label = "dialspin")
   val densityPx = LocalDensity.current.density
   fun fireDial(msg: MessageRow, id: String?) {
     when {
@@ -159,6 +167,18 @@ fun ThreadScreen(
       id == "delMe" -> onDeleteForMe(msg)
       id == "delAll" -> onDeleteForEveryone(msg)
     }
+  }
+  fun dialMove(pos: Offset, canDelAll: Boolean) {
+    val last = dialPointer
+    dialPointer = pos
+    val dx = pos.x - last.x
+    dialSpinAccum += dx
+    val step = 34f * densityPx   // DialSpin.SPIN_STEP_REF equivalent
+    val n = if (canDelAll) 7 else 6   // plus + five reactions + delMe (+delAll on own msgs)
+    while (dialSpinAccum >= step) { dialSpinAccum -= step; dialPhase += 360f / n; dialEngaged = true }
+    while (dialSpinAccum <= -step) { dialSpinAccum += step; dialPhase -= 360f / n; dialEngaged = true }
+    val id = dialHitTest(dialOrigin, pos, densityPx, canDelAll, dialPhaseAnim)
+    if (id != dialHover) { dialHover = id; dialHoverAt = android.os.SystemClock.uptimeMillis() }
   }
   // Rim-fill ticker for the hovered planet: same half-second contract as hold-to-call.
   LaunchedEffect(dialHover) {
@@ -243,18 +263,14 @@ fun ThreadScreen(
               dialHover = "e:$CENTER_REACTION"   // the finger lands ON the thumbs-up
               dialHoverAt = android.os.SystemClock.uptimeMillis()
             },
-            onDialDrag = { pos ->
-              dialPointer = pos
-              val id = dialHitTest(dialOrigin, pos, densityPx, message.fromSelf)
-              if (id != dialHover) { dialHover = id; dialHoverAt = android.os.SystemClock.uptimeMillis() }
-            },
+            onDialDrag = { pos -> dialMove(pos, message.fromSelf) },
             onDialRelease = {
               val msg = reactingTo
               val id = dialHover
               val held = id != null && android.os.SystemClock.uptimeMillis() - dialHoverAt >= 500L
-              // Fill completed over a planet: fire and dismiss. Anything else RELEASES THE DIAL
-              // OPEN (owner's gesture-mode flow: long-press to pop, then taps to choose).
-              if (id != null && held) { reactingTo = null; fireDial(msg!!, id) }
+              // Fire on a completed fill OR on any release once the spin engaged (lit planet
+              // commits, Hermes-orb law). Otherwise the dial stays OPEN for tap-mode.
+              if (id != null && (held || dialEngaged)) { reactingTo = null; fireDial(msg!!, id) }
             },
             onPlayVideo = { path -> playingVideoPath = path },
             onPlayImage = { path -> fullImagePath = path }
@@ -324,14 +340,20 @@ fun ThreadScreen(
     val density = LocalDensity.current
     val densityPx = density.density
     reactingTo?.let { message ->
+      androidx.compose.runtime.LaunchedEffect(dialPhaseAnim, dialPointer) {
+        val id = dialHitTest(dialOrigin, dialPointer, densityPx, message.fromSelf, dialPhaseAnim)
+        if (id != dialHover) { dialHover = id; dialHoverAt = android.os.SystemClock.uptimeMillis() }
+      }
       ReactionDial(
         origin = dialOrigin,
         pointer = dialPointer,
         hover = dialHover,
         fill = dialFill,
+        phaseDeg = dialPhaseAnim,
         densityPx = densityPx,
         myReaction = message.myReaction,
         canDeleteAll = message.fromSelf,
+        onMove = { pos -> dialMove(pos, message.fromSelf) },
         onSelect = { id -> reactingTo = null; fireDial(message, id) },
         onDismiss = { reactingTo = null }
       )
@@ -437,25 +459,27 @@ private class DialNode(val id: String, val center: Offset, val label: String, va
  * FULL 360° circle around it. No more half-circle, no tier 2. The delete pair mirrors
  * Signal's six + the "+" node, evenly spread, starting at 12 o'clock.
  */
-private fun dialNodes(origin: Offset, densityPx: Float, canDeleteAll: Boolean): List<DialNode> {
+private fun dialNodes(origin: Offset, densityPx: Float, canDeleteAll: Boolean, phaseDeg: Float = 0f): List<DialNode> {
   val list = ArrayList<DialNode>()
   list += DialNode("e:$CENTER_REACTION", origin, CENTER_REACTION, big = true)
+  // 'plus' leads at 9 o'clock — immediately left of the thumb (owner 2026-12-02): it is the
+  // "show me all of them" popup. Then Signal's quick set, then the delete pair.
   val ring: List<Pair<String, String>> =
+    listOf("plus" to "＋") +
     REACTION_EMOJIS.map { "e:$it" to it } +
-      ("🔑" to "🔑").let { listOf("delMe" to it.second) } +
-      (if (canDeleteAll) listOf("delAll" to "💥") else emptyList()) +
-      listOf("plus" to "＋")
+    listOf("delMe" to "🔑") +
+    (if (canDeleteAll) listOf("delAll" to "💥") else emptyList())
   val n = ring.size
   val r = 62f * densityPx
   ring.forEachIndexed { idx, (id, label) ->
-    val deg = Math.toRadians(-90.0 + idx * 360.0 / n)
+    val deg = Math.toRadians(180.0 + phaseDeg + idx * 360.0 / n)
     list += DialNode(id, Offset(origin.x + (r * Math.cos(deg)).toFloat(),
                                 origin.y + (r * Math.sin(deg)).toFloat()), label)
   }
   return list
 }
-private fun dialHitTest(origin: Offset, pointer: Offset, densityPx: Float, canDeleteAll: Boolean): String? =
-  dialNodes(origin, densityPx, canDeleteAll).firstOrNull {
+private fun dialHitTest(origin: Offset, pointer: Offset, densityPx: Float, canDeleteAll: Boolean, phaseDeg: Float = 0f): String? =
+  dialNodes(origin, densityPx, canDeleteAll, phaseDeg).firstOrNull {
     (it.center - pointer).getDistance() < (if (it.big) 26f else 22f) * densityPx
   }?.id
 @Composable
@@ -464,17 +488,32 @@ private fun ReactionDial(
   pointer: Offset,
   hover: String?,
   fill: Float,
+  phaseDeg: Float,
   densityPx: Float,
   myReaction: String?,
   canDeleteAll: Boolean,
+  onMove: (Offset) -> Unit,
   onSelect: (String) -> Unit,
   onDismiss: () -> Unit
 ) {
-  val nodes = dialNodes(origin, densityPx, canDeleteAll)
+  val nodes = dialNodes(origin, densityPx, canDeleteAll, phaseDeg)
   Box(modifier = Modifier.fillMaxSize()
         .onPreviewKeyEvent { e ->
           android.util.Log.d("SwoKeys", "dial key: ${e.key} type=${e.type}")
           false
+        }
+        .pointerInput(canDeleteAll) {
+          awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            while (true) {
+              val ev = awaitPointerEvent()
+              val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+              if (!ch.pressed) break
+              if ((ch.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                onMove(ch.position); ch.consume()   // drag = aim/spin; taps fall through untouched
+              }
+            }
+          }
         }
         .clickable(onClick = onDismiss)) {
     nodes.forEach { n ->
@@ -512,6 +551,22 @@ private fun ReactionDial(
         }
       }
     }
+    // The finger itself (owner: "like a mouse pointer, but it's your finger"): a 👆 rides
+    // exactly at the live touch point. LAST child so it draws OVER the planets.
+    Box(
+      modifier = Modifier
+        .offset(
+          x = with(LocalDensity.current) { pointer.x.toDp() } - 13.dp,
+          y = with(LocalDensity.current) { pointer.y.toDp() } - 30.dp
+        )
+    ) { Text(text = "👆", fontSize = 26.sp, color = Color.White) }
+    Box(
+      modifier = Modifier
+        .offset(x = with(LocalDensity.current) { origin.x.toDp() } - 3.dp,
+                y = with(LocalDensity.current) { origin.y.toDp() } - 3.dp)
+        .size(6.dp)
+        .background(Color(0x66FFFFFF), CircleShape)
+    )
   }
 }
 /**
