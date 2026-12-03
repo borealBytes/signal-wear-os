@@ -139,8 +139,8 @@ s08_orbit(){  # CHECK: S26_orbit = contact ring (planets + magnifier + caption);
   $A shell input swipe 227 330 227 110 400; s
   $A shell input swipe 227 330 227 110 400; s
   cap S26_orbit
-  $A shell input touchscreen swipe 120 160 330 160 1600 & SW=$!
-  sleep 0.9
+  $A shell input touchscreen swipe 120 160 330 160 2800 & SW=$!
+  sleep 1.3
   cap S26_orbit_spin
   wait $SW; s; s
   cap S26_fired
