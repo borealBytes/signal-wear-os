@@ -77,6 +77,7 @@ fun StatusScreen(
   var mainStyle by remember { mutableStateOf(account.mainButtonStyle) }
   var mainPosition by remember { mutableStateOf(account.orbPosition) }
   var notifPreview by remember { mutableStateOf(account.notificationPreview) }
+  var previewLines by remember { mutableStateOf(account.previewLines) }
   var screenshotProtection by remember { mutableStateOf(account.screenshotProtectionEnabled) }
   val dialSlots = remember { account.dialEmojis.toMutableStateList() }
   var editingSlot by remember { mutableStateOf<Int?>(null) }
@@ -416,6 +417,48 @@ fun StatusScreen(
           textAlign = TextAlign.Center,
           modifier = Modifier.padding(top = 6.dp)
         )
+      }
+
+      // ── Message preview lines (fork section, owner 2026-12-02: "I want to choose how
+      // many lines of message preview I could have") ────────────────────────────────
+      item {
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier = Modifier.fillMaxWidth()
+        ) {
+          Text(
+            text = "Message preview lines",
+            style = MaterialTheme.typography.caption3,
+            color = GlassColors.TextSecondary
+          )
+          Spacer(modifier = Modifier.height(6.dp))
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            modifier = Modifier.padding(top = 2.dp)
+          ) {
+            (0..5).forEach { n ->
+              MainButtonPreview(
+                selected = previewLines == n,
+                onClick = { previewLines = n; account.previewLines = n }
+              ) {
+                Box(
+                  contentAlignment = Alignment.Center,
+                  modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF10161F))
+                    .border(1.dp, if (previewLines == n) GlassColors.AccentCyan else Color(0x33FFFFFF), CircleShape)
+                ) {
+                  Text(
+                    text = n.toString(),
+                    style = MaterialTheme.typography.caption2,
+                    color = if (previewLines == n) GlassColors.AccentCyan else Color.White
+                  )
+                }
+              }
+            }
+          }
+        }
       }
 
       // ── Notification preview privacy (fork section) ───────────────────────────

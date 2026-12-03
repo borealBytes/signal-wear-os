@@ -162,6 +162,13 @@ fun formatShortAge(timestampMs: Long): String {
     diffSec < 60 -> "1m"
     diffSec < 3600 -> "${diffSec / 60}m"
     diffSec < 86400 -> "${diffSec / 3600}h"
-    else -> "${diffSec / 86400}d"
+    // swo.26 (owner: "2-year window ... on both the info or user screen and on the chat
+    // screen"): the formatter used to stop at raw days — 400d, 900d forever. Now it walks
+    // d → w → mo → y through a two-year horizon, the same ladder Signal mobile uses.
+    diffSec < 7 * 86400 -> "${diffSec / 86400}d"
+    diffSec < 30 * 86400 -> "${diffSec / (7 * 86400)}w"
+    diffSec < 365 * 86400 -> "${diffSec / (30 * 86400)}mo"
+    diffSec < 730 * 86400 -> "${diffSec / (365 * 86400)}y"
+    else -> "2y+"
   }
 }

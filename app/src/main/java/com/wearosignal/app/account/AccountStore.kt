@@ -220,6 +220,12 @@ class AccountStore(context: Context) {
     get() = prefs.getFloat("ui_text_scale", 1f).coerceIn(0.75f, 1.5f)
     set(value) = prefs.edit { putFloat("ui_text_scale", value.coerceIn(0.75f, 1.5f)) }
 
+  /** Message-preview lines on the conversation list, 0-5 (owner 2026-12-02: "I want to
+   * choose how many lines of message preview I could have"). Zoom-out buys bonus lines. */
+  var previewLines: Int
+    get() = prefs.getInt("preview_lines", 1).coerceIn(0, 5)
+    set(value) = prefs.edit { putInt("preview_lines", value.coerceIn(0, 5)) }
+
   /** User-customizable 9 favorite emojis for the quick emoji bar. */
   var favoriteEmojis: List<String>
     get() {

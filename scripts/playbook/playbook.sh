@@ -129,6 +129,24 @@ s06_chatorb(){ # swo.23 CHECK: S06_orb = 4-planet cross (📞 up, 📌 right, �
   tp "139 227"; s; s; cap S06_groupinfo                            # ℹ️ → members listed by name
   tp "227 40"; pullclip; }
 
+s08_orbit(){  # CHECK: S26_orbit = contact ring (planets + magnifier + caption); S26_orbit_spin
+             # = mid-drag (rotated, focused planet enlarged); S26_fired = release opened a
+             # thread WITHOUT any tap (swo.25/26 owner law: "let go on it and that executes").
+  tolist || return 1
+  record s08_orbit 16
+  tp "227 388"; s
+  $A shell input swipe 227 330 227 110 400; s
+  $A shell input swipe 227 330 227 110 400; s
+  $A shell input swipe 227 330 227 110 400; s
+  cap S26_orbit
+  $A shell input touchscreen swipe 120 160 330 160 1600 & SW=$!
+  sleep 0.9
+  cap S26_orbit_spin
+  wait $SW; s; s
+  cap S26_fired
+  inthread || true
+  pullclip; }
+
 s07_tour(){  # CHECK: S07_a..d = every settings screen, slowly; S07_dialcard = Reaction dial
              # editor; S07_fired = 💯 pill after the swap (slot 1 under the thumb).
   record s07_tour 30
@@ -146,12 +164,12 @@ s07_tour(){  # CHECK: S07_a..d = every settings screen, slowly; S07_dialcard = R
 
 case "${1:-all}" in
   setup) setup;;
-  s0[1-7]*) "$1";;
+  s0[1-8]*) "$1";;
   all) setup
-    for sc in s01_ring s02_fire s03_spin s04_grid s05_change_undo s06_chatorb s07_tour; do
+    for sc in s01_ring s02_fire s03_spin s04_grid s05_change_undo s06_chatorb s07_tour s08_orbit; do
       echo "== $sc =="; "$sc"
     done
-    { for c in s01_ring s02_fire s03_spin s04_grid s05_change_undo s06_chatorb s07_tour; do
+    { for c in s01_ring s02_fire s03_spin s04_grid s05_change_undo s06_chatorb s07_tour s08_orbit; do
         echo "file '$P/clips/$c.mp4'"; done; } > $P/clips/list.txt
     ffmpeg -y -loglevel error -f concat -safe 0 -i $P/clips/list.txt -c copy $P/FULL.mp4
     echo "== MANIFEST =="; ls -la $P/clips/*.mp4 $P/FULL.mp4; sha1sum $P/stills/S0*.png | head -30;;

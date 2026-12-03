@@ -249,10 +249,18 @@ fun ThreadScreen(
     val rotFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { rotFocus.requestFocus() } }
     ScaledUi(pinch.floatValue) {
-    ScalingLazyColumn(
+    Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
+      Box(
+        modifier = Modifier
+          .matchParentSize()
+          .pinchTextScale { f -> pinch.floatValue = (pinch.floatValue * f).coerceIn(0.65f, 1.5f) }
+      )
+      ScalingLazyColumn(
       state = listState,
+      // swo.26 (owner: "I should be able to be anywhere on the screen, and pinch should do
+      // that"): the pinch lived on the list modifier, which only spans item content — the
+      // dead margin didn't pinch. It now sits on a full-screen underlay below the list.
       modifier = Modifier
-        .pinchTextScale { f -> pinch.floatValue = (pinch.floatValue * f).coerceIn(0.75f, 1.5f) }
         .focusRequester(rotFocus).focusable().rotaryScrollable(rotaryBehavior, rotFocus, false)
     ) {
       item {
@@ -335,6 +343,7 @@ fun ThreadScreen(
         }
       }
     }
+      }
     if (showVoiceRecorder) {
       VoiceRecorderOverlay(
         onSend = { file ->

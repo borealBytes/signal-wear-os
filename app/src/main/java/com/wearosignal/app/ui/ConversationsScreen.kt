@@ -108,10 +108,14 @@ fun ConversationsScreen(
     val rotFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { rotFocus.requestFocus() } }
     ScaledUi(pinch.floatValue) {
-    ScalingLazyColumn(
+    Box(modifier = Modifier.fillMaxSize()) {
+      Box(
+        modifier = Modifier.matchParentSize()
+          .pinchTextScale { f -> pinch.floatValue = (pinch.floatValue * f).coerceIn(0.65f, 1.5f) }
+      )
+      ScalingLazyColumn(
       state = listState,
       modifier = Modifier
-        .pinchTextScale { f -> pinch.floatValue = (pinch.floatValue * f).coerceIn(0.75f, 1.5f) }
         .focusRequester(rotFocus).focusable().rotaryScrollable(rotaryBehavior, rotFocus, false)
     ) {
       item {
@@ -226,7 +230,13 @@ fun ConversationsScreen(
                   },
                   style = MaterialTheme.typography.body2,
                   color = Color(0xFFD6E0F5),
-                  maxLines = 1,
+                  // swo.26 (owner: "I want to choose how many lines of message preview I
+                  // could have... as I zoom out... show more message preview"): settings
+                  // pick 0-5; each zoom-out tier buys a bonus line — small text = more
+                  // context, which is the whole point of zooming out.
+                  maxLines = (com.wearosignal.app.AppDeps.account.previewLines +
+                    when { pinch.floatValue < 0.78f -> 2; pinch.floatValue < 0.9f -> 1; else -> 0 }
+                  ).coerceIn(0, 5),
                   overflow = TextOverflow.Ellipsis,
                   modifier = if (isSelfRow) Modifier.padding(top = 1.dp).shotBlur("ownprev:${conversation.peer}")
                   else Modifier.padding(top = 1.dp).shotBlur("prev:${conversation.peer}")
@@ -251,6 +261,7 @@ fun ConversationsScreen(
       // Clearance so scrolled content never hides behind the floating orb
       item { Spacer(modifier = Modifier.height(52.dp)) }
     }
+      }
     }
 
     selectedForMenu?.let { target ->

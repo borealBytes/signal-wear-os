@@ -37,7 +37,10 @@ fun rememberPinchScale(): Float {
 @Composable
 fun ScaledUi(scale: Float, content: @Composable () -> Unit) {
   val base = LocalDensity.current
-  CompositionLocalProvider(LocalDensity provides Density(base.density, base.fontScale * scale)) {
+  // swo.26 (owner: "as I zoom out, the text and everything and the little users get
+  // smaller too"): density scales with the pinch, not just the font — avatars, chips and
+  // orbit planets shrink with the words, so zooming out genuinely fits more on screen.
+  CompositionLocalProvider(LocalDensity provides Density(base.density * scale, base.fontScale * scale)) {
     content()
   }
 }
