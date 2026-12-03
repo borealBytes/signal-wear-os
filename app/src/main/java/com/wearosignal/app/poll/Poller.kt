@@ -87,9 +87,13 @@ object Poller {
     // Purge any disappearing messages whose expiration time has passed.
     AppDeps.messages.purgeExpired()
 
-    if (!silent) {
-      AppDeps.notifier.notify(newMessages) { aci -> resolveName(aci) }
-    }
+    // swo.27c (owner: "notifications aren't showing up on my watch"): notifications fire
+    // on EVERY drain, silent or not. The silent flag only suppresses the progress text —
+    // a silent drain (app-launch refresh, complication tick) that swallowed the queue
+    // left the later non-silent alarm poll with "zero new" and the messages were NEVER
+    // notified. notify() is itself a no-op on an empty list, and its mute/fromSelf
+    // filters are the real suppression policy.
+    AppDeps.notifier.notify(newMessages) { aci -> resolveName(aci) }
 
     Glanceables.requestUpdate(AppDeps.context)
 

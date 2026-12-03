@@ -87,7 +87,10 @@ class NotificationPresenter(private val context: Context) {
     val manager = NotificationManagerCompat.from(context)
 
     messages
-      .filterNot { it.fromSelf || AppDeps.account.isChatMuted(it.peer) }
+      // Own messages normally don't notify (the sending device already showed them).
+      // The exception the owner asked for: NOTE-TO-SELF is a reminder, not a courtesy
+      // echo — notify when the message's peer IS me. Mutes always win.
+      .filterNot { (it.fromSelf && it.peer != AppDeps.account.aci?.toString()) || AppDeps.account.isChatMuted(it.peer) }
       .takeLast(5)
       .forEachIndexed { index, message ->
         val sender = nameResolver(message.senderAci)
