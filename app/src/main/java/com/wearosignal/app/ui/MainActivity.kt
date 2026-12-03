@@ -313,10 +313,10 @@ fun WearSignalNavHost() {
           refreshKey++
         }
       }
-      val pickEmoji = rememberEmojiInputLauncher(
-        onEmoji = ::react,
-        onFallback = { m -> openType(InputRequest.Reaction(m)) { t -> firstEmoji(t)?.let { react(m, it) } } }
-      )
+      // (The dial's ＋ opens the in-app big emoji grid inside ThreadScreen itself — owner
+      // 2026-12-02 "adding the larger emoji list from landing on +"; it reacts through the
+      // same react() path the dial uses. rememberEmojiInputLauncher stays available for
+      // notification-action lanes.)
 
       HomeScreen(
         pagerState = pagerState,
@@ -415,7 +415,6 @@ fun WearSignalNavHost() {
                 }
               },
               onReact = ::react,
-              onReactCustom = pickEmoji,
               onDeleteForMe = { message ->
                 scope.launch {
                   withContext(Dispatchers.IO) {

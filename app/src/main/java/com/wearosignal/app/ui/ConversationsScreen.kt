@@ -1,7 +1,12 @@
 package com.wearosignal.app.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,11 +78,13 @@ fun ConversationsScreen(
 ) {
   val listState = rememberScalingLazyListState()
   var selectedForMenu by remember { mutableStateOf<ConversationRow?>(null) }
+  var infoFor by remember { mutableStateOf<ConversationRow?>(null) }   // swo.23 info orb → chat info
+  androidx.compose.runtime.LaunchedEffect(selectedForMenu, infoFor) {
+    com.wearosignal.app.AppDeps.chatMenuOpen.value = selectedForMenu != null || infoFor != null
+  }
   var confirmDelete by remember { mutableStateOf(false) }
   var pinLimitNotice by remember { mutableStateOf(false) }
   // 'Hold to call' feedback for too-short taps on the call key (buttons never silent).
-  var callHint by remember { mutableStateOf<String?>(null) }
-  LaunchedEffect(callHint) { if (callHint != null) { delay(1500); callHint = null } }
 
   Box(
     modifier = Modifier
@@ -142,18 +149,6 @@ fun ConversationsScreen(
         }
       }
 
-      callHint?.let { hint ->
-        item {
-          Text(
-            text = "\uD83D\uDC46 $hint",
-            style = MaterialTheme.typography.caption3,
-            color = GlassColors.AccentCyan,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
-          )
-        }
-      }
-
       if (conversations.isEmpty()) {
         item {
           Text(
@@ -180,6 +175,7 @@ fun ConversationsScreen(
                   selectedForMenu = conversation
                   confirmDelete = false
                   pinLimitNotice = false
+                  com.wearosignal.app.AppDeps.chatMenuOpen.value = true
                 }
               )
               .padding(horizontal = 11.dp, vertical = 9.dp)
@@ -214,13 +210,6 @@ fun ConversationsScreen(
                     color = GlassColors.AccentCyan,
                     modifier = Modifier.padding(start = 4.dp)
                   )
-                  if (!isSelfRow && !conversation.isGroup) {
-                    CallHoldButton(
-                      onCall = { onCall(conversation) },
-                      onTooShort = { callHint = "Hold to call" },
-                      modifier = Modifier.padding(start = 6.dp)
-                    )
-                  }
                 }
                 Text(
                   text = if (conversation.isGroup || conversation.lastFromSelf) {
@@ -259,77 +248,162 @@ fun ConversationsScreen(
 
     selectedForMenu?.let { target ->
       val isPinned = target.peer in pinnedPeers
+      val isSelfRow = target.peer == com.wearosignal.app.AppDeps.account.aci?.toString()
+      val canCall = !target.isGroup && !isSelfRow
+      // swo.23 (owner: "planets too far away... an option to call... one of the 3 planets...
+      // get rid of the phone button on the contact... a little info thing"): the orbit tightens
+      // to 44dp and the menu is a 4-planet CROSS — ℹ️ up, 📞 right, 🗑 down, 📌 left — around the
+      // chat's initial. The row phone button is retired; tap opens the chat, hold opens the orb.
+      // Destructive stays at the bottom. 📞 only shows when a call is actually possible.
       Box(
         modifier = Modifier
           .fillMaxSize()
           .background(Color(0xEE050810))
-          .clickable { selectedForMenu = null },
-        contentAlignment = Alignment.Center
+          .clickable { selectedForMenu = null }
+      ) {
+        if (pinLimitNotice) {
+          Text(
+            text = stringResource(R.string.conversations_pin_limit),
+            style = MaterialTheme.typography.caption3,
+            color = Color(0xFFFFAB91),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 10.dp)
+          )
+        }
+        Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
+          @Composable
+          fun planet(dx: Int, dy: Int, glyph: String, bg: Color, ring: Color, onTap: () -> Unit) {
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier
+                .offset(x = dx.dp, y = dy.dp)
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(bg)
+                .border(2.dp, ring, CircleShape)
+                .clickable { onTap() }
+            ) { Text(glyph, style = MaterialTheme.typography.title3) }
+          }
+          // center: chat initial — tap = done (dismiss)
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+              .size(26.dp)
+              .clip(CircleShape)
+              .background(GlassColors.GlassTop)
+              .border(2.dp, GlassColors.AccentCyan.copy(alpha = 0.8f), CircleShape)
+              .clickable { selectedForMenu = null }
+          ) {
+            Text(target.title.trim().take(1).uppercase(),
+              style = MaterialTheme.typography.title3, color = Color.White)
+          }
+          // ℹ️ left — chat info (name; group members)
+          planet(-44, 0, "ℹ️", Color(0xE6141A24), Color(0x33FFFFFF)) {
+            selectedForMenu = null
+            infoFor = target
+          }
+          // 📞 up — call (1:1 rows only; the row button was retired for this). Up = primary,
+          // and destructive keeps the bottom seat (repo convention).
+          if (canCall) {
+            planet(0, -44, "📞", Color(0xFF143024), Color(0x6666E0A8)) {
+              selectedForMenu = null
+              onCall(target)
+            }
+          }
+          // (when a call is impossible — group/self rows — the right seat carries the pin
+          // instead of losing it, so the cross never sprouts a dead planet)
+          // 🗑 down — delete, second tap confirms
+          planet(0, 44, if (confirmDelete) "❗" else "🗑",
+                 if (confirmDelete) Color(0xFFD32F2F) else Color(0xE62A1A24),
+                 if (confirmDelete) Color(0xFFFF8A80) else Color(0x33FFFFFF)) {
+            if (!confirmDelete) confirmDelete = true
+            else { selectedForMenu = null; onDeleteConversation(target) }
+          }
+          // 📌 right (left when no call seat) — pin / unpin
+          planet(if (canCall) 44 else -44, 0, "📌",
+                 if (isPinned) Color(0xFF1E2A44) else Color(0xE6141A24),
+                 if (isPinned) GlassColors.AccentCyan else Color(0x33FFFFFF)) {
+            val ok = onTogglePin(target)
+            if (ok) selectedForMenu = null else pinLimitNotice = true
+          }
+          Text(
+            text = target.title,
+            style = MaterialTheme.typography.caption3,
+            color = GlassColors.TextSecondary,
+            maxLines = 1,
+            modifier = Modifier.offset(y = 82.dp)
+          )
+        }
+      }
+    }
+
+    // swo.23: CHAT INFO — who this chat is: identity, and for groups every member by name.
+    // Reached only from the ℹ️ planet, so the list itself stays two gestures deep.
+    infoFor?.let { target ->
+      val selfAci = com.wearosignal.app.AppDeps.account.aci?.toString()
+      val memberAcis = if (target.isGroup)
+        com.wearosignal.app.messages.GroupStateResolver.cachedMembers(target.peer) ?: emptyList()
+      else emptyList()
+      // member names: the contacts table (synced profile names), then any name seen
+      // speaking in this thread; UUID-short only for true strangers.
+      val nameByAci = HashMap<String, String>()
+      com.wearosignal.app.AppDeps.messages.thread(target.peer, selfAci)
+        .forEach { nameByAci.putIfAbsent(it.senderAci, it.sender) }
+      if (memberAcis.isNotEmpty()) {
+        com.wearosignal.app.AppDeps.database.readableDatabase.rawQuery(
+          "SELECT aci, name FROM contacts WHERE aci IN (" +
+            memberAcis.joinToString(",") { "?" } + ")", memberAcis.toTypedArray()
+        ).use { c -> while (c.moveToNext()) nameByAci[c.getString(0)] = c.getString(1) }
+      }
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .background(Color(0xFF050810))
+          .clickable { infoFor = null }
       ) {
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.Center,
           modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
-            .padding(14.dp)
+            .align(Alignment.Center)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 18.dp, vertical = 24.dp)
         ) {
+          Avatar(name = target.title, colorKey = target.peer, avatarKey = target.peer, size = 44.dp)
+          Text(target.title, style = MaterialTheme.typography.title2, color = Color.White,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
           Text(
-            text = target.title,
-            style = MaterialTheme.typography.title3,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(bottom = 8.dp)
-          )
-          if (pinLimitNotice) {
-            Text(
-              text = stringResource(R.string.conversations_pin_limit),
-              style = MaterialTheme.typography.caption3,
-              color = Color(0xFFFFAB91),
-              textAlign = TextAlign.Center,
-              modifier = Modifier.padding(bottom = 6.dp)
-            )
+            if (target.isGroup) "${memberAcis.size + 1} members · group" else "Direct chat",
+            style = MaterialTheme.typography.caption3, color = GlassColors.TextSecondary,
+            modifier = Modifier.padding(top = 2.dp))
+          if (target.isGroup && memberAcis.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            memberAcis.forEach { aci ->
+              Text(nameByAci[aci] ?: aci.take(8) + "…",
+                style = MaterialTheme.typography.body2, color = Color(0xFFD6E0F5),
+                modifier = Modifier.padding(vertical = 2.dp))
+            }
+          } else if (!target.isGroup) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("id " + target.peer.take(10) + "…",
+              style = MaterialTheme.typography.caption3, color = GlassColors.TextSecondary)
           }
-          Chip(
-            label = {
-              Text(
-                if (isPinned) "📌 ${stringResource(R.string.conversations_unpin)}"
-                else "📌 ${stringResource(R.string.conversations_pin)}"
-              )
-            },
-            onClick = {
-              val ok = onTogglePin(target)
-              if (ok) {
-                selectedForMenu = null
-              } else {
-                pinLimitNotice = true
-              }
-            },
-            colors = ChipDefaults.primaryChipColors(),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
-          )
-          Chip(
-            label = {
-              Text(
-                if (confirmDelete) stringResource(R.string.conversations_delete_confirm)
-                else "🗑 ${stringResource(R.string.conversations_delete)}"
-              )
-            },
-            onClick = {
-              if (!confirmDelete) {
-                confirmDelete = true
-              } else {
-                selectedForMenu = null
-                onDeleteConversation(target)
-              }
-            },
-            colors = ChipDefaults.chipColors(
-              backgroundColor = if (confirmDelete) Color(0xFFD32F2F) else Color(0xFF5C1E1E),
-              contentColor = Color.White
-            ),
-            modifier = Modifier.fillMaxWidth()
-          )
+          if (target.isGroup && memberAcis.isEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text("members not synced yet",
+              style = MaterialTheme.typography.caption3, color = GlassColors.TextSecondary)
+          }
         }
+        Text("✕", style = MaterialTheme.typography.title3, color = Color.White,
+          textAlign = TextAlign.Center,
+          modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = 14.dp)
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(Color(0xE6141A24))
+            .border(1.dp, Color(0x33FFFFFF), CircleShape)
+            .clickable { infoFor = null })
       }
     }
   }

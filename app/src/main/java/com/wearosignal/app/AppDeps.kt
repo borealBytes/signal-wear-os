@@ -21,6 +21,11 @@ import java.io.File
  */
 object AppDeps {
 
+  // swo.22: the reply orb steps aside while a reaction dial is open (the bottom planet
+  // collided with it — owner vision QA 2026-12-02). ThreadScreen owns the flag.
+  val dialOpen = androidx.compose.runtime.mutableStateOf(false)
+  val chatMenuOpen = androidx.compose.runtime.mutableStateOf(false)
+
   private lateinit var appContext: Context
 
   fun init(context: Context) {

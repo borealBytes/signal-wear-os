@@ -203,14 +203,18 @@ private fun HomeOrb(
         }
       }
     }
-    if (orbStyle == "orb") {
+    if (com.wearosignal.app.AppDeps.dialOpen.value || com.wearosignal.app.AppDeps.chatMenuOpen.value) {
+      // swo.22: the reply orb steps aside entirely while a reaction dial is open — its
+      // glyph sat under the bottom planet (owner vision QA). Both orb styles honor it.
+    } else if (orbStyle == "orb") {
       OrbButton(
         glyphRes = glyph,
         contentDescription = label,
         onTap = tap,
         onLongPress = toggle
       )
-    } else {
+    } else if (!com.wearosignal.app.AppDeps.dialOpen.value) {
+      // (swo.22: hidden entirely while a reaction dial is open, so its bottom planet is clean)
       Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier

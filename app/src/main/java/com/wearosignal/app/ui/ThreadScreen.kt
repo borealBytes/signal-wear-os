@@ -65,6 +65,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -131,7 +134,6 @@ fun ThreadScreen(
   onReplaceFavoriteEmoji: (Int) -> Unit,
   onSendVoiceNote: (File) -> Unit,
   onReact: (MessageRow, String) -> Unit,
-  onReactCustom: (MessageRow) -> Unit,
   onDeleteForMe: (MessageRow) -> Unit = {},
   onDeleteForEveryone: (MessageRow) -> Unit = {}
 ) {
@@ -145,6 +147,10 @@ fun ThreadScreen(
     }
   }
   var reactingTo by remember { mutableStateOf<MessageRow?>(null) }
+  var pickerFor by remember { mutableStateOf<MessageRow?>(null) }   // the ＋ big-grid popup
+  androidx.compose.runtime.LaunchedEffect(reactingTo) {
+    com.wearosignal.app.AppDeps.dialOpen.value = reactingTo != null
+  }
   var dialOrigin by remember { mutableStateOf(Offset.Zero) }
   var dialPointer by remember { mutableStateOf(Offset.Zero) }
   var dialHover by remember { mutableStateOf<String?>(null) }
@@ -159,22 +165,27 @@ fun ThreadScreen(
   var dialGrabPhase by remember { mutableFloatStateOf(0f) }
   var dialPhase by remember { mutableFloatStateOf(0f) }
   var dialEngaged by remember { mutableStateOf(false) }
+  var dialDragging by remember { mutableStateOf(false) }        // finger down, ring turning
   val dialPhaseAnim by androidx.compose.animation.core.animateFloatAsState(
     dialPhase, androidx.compose.animation.core.tween(260), label = "dialspin")
   val densityPx = LocalDensity.current.density
-  fun dialSlotDeg(canDelAll: Boolean): Float = 40f   // snap + spin grid: 9 positions (the anchored ring's base density)
+  // Owner swo.21: EVEN spacing — the slot grid is simply 360° over the actual ring count
+  // (8 planets by default => 45°). Snap and spin both ride this number.
+  fun dialSlotDeg(canDelAll: Boolean): Float =
+    360f / (dialRing.size + 2 + (if (canDelAll) 1 else 0))
   fun dialSnap(canDelAll: Boolean) {
     if (!dialGrabX.isNaN()) {
       val s = dialSlotDeg(canDelAll)
       dialPhase = Math.round(dialPhase / s) * s
       dialGrabX = Float.NaN
     }
+    dialDragging = false
   }
   fun fireDial(msg: MessageRow, id: String?) {
     when {
       id == null -> {}
       id.startsWith("e:") -> onReact(msg, id.substring(2))
-      id == "plus" -> onReactCustom(msg)
+      id == "plus" -> { reactingTo = null; pickerFor = msg }
       // ❌ next to ＋ (owner 2026-12-02): undo MY reaction — re-sending what's lit removes it.
       id == "cancel" -> msg.myReaction?.let { onReact(msg, it) }
       id == "delMe" -> onDeleteForMe(msg)
@@ -183,6 +194,7 @@ fun ThreadScreen(
   }
   fun dialMove(pos: Offset, canDelAll: Boolean) {
     dialPointer = pos
+    dialDragging = true
     val stepPx = 34f * densityPx   // one full slot per 34dp — the Hermes DialSpin ratio
     if (dialGrabX.isNaN()) { dialGrabX = pos.x; dialGrabPhase = dialPhase }
     val dx = pos.x - dialGrabX
@@ -274,20 +286,29 @@ fun ThreadScreen(
               dialPointer = origin
               dialGrabX = Float.NaN          // fresh grab: spin measures from here
               dialEngaged = false
+              dialDragging = false
               dialHover = "e:$CENTER_REACTION"   // the finger lands ON the thumbs-up
               dialHoverAt = android.os.SystemClock.uptimeMillis()
             },
             onDialDrag = { pos -> dialMove(pos, message.fromSelf) },
             onDialRelease = {
               val msg = reactingTo
-              val id = dialHover
+              var id = dialHover
               val held = id != null && android.os.SystemClock.uptimeMillis() - dialHoverAt >= 500L
-              // Release first SNAPS the ring to the nearest slot — when the dial stays open
-              // for tap-mode the settled ring is what the user will keep using.
-              if (msg != null) dialSnap(msg.fromSelf)
               // Fire on a completed fill OR on any release once the spin engaged (lit planet
               // commits, Hermes-orb law). Otherwise the dial stays OPEN for tap-mode.
-              if (id != null && (held || dialEngaged)) { reactingTo = null; fireDial(msg!!, id) }
+              if (id != null && (held || dialEngaged) && msg != null) {
+                // A spin release commits what the SNAP lands on, not the mid-drag hover —
+                // re-hit-test against the snapped phase synchronously.
+                if (dialEngaged) {
+                  val s = dialSlotDeg(msg.fromSelf)
+                  val snapped = Math.round(dialPhase / s) * s
+                  id = dialHitTest(dialOrigin, dialPointer, densityPx, msg.fromSelf, snapped,
+                                   dialRing, msg.myReaction != null) ?: id
+                  dialPhase = snapped
+                }
+                reactingTo = null; fireDial(msg!!, id!!)
+              } else if (msg != null) dialSnap(msg.fromSelf)
             },
             onPlayVideo = { path -> playingVideoPath = path },
             onPlayImage = { path -> fullImagePath = path }
@@ -371,10 +392,17 @@ fun ThreadScreen(
         myReaction = message.myReaction,
         canDeleteAll = message.fromSelf,
         emojis = dialRing,
+        dragging = dialDragging,
         onMove = { pos -> dialMove(pos, message.fromSelf) },
         onUp = { dialSnap(message.fromSelf) },
         onSelect = { id -> reactingTo = null; fireDial(message, id) },
         onDismiss = { reactingTo = null }
+      )
+    }
+    pickerFor?.let { message ->
+      EmojiPickerGrid(
+        onPick = { e -> pickerFor = null; onReact(message, e) },
+        onDismiss = { pickerFor = null }
       )
     }
   }
@@ -492,21 +520,29 @@ private fun dialNodes(origin: Offset, densityPx: Float, canDeleteAll: Boolean, p
                                 origin.y + (r * Math.sin(a)).toFloat()), label)
   }
   val users = if (emojis.isEmpty()) listOf(CENTER_REACTION) else emojis
-  put("plus", "＋", 270.0)                                          // straight up
-  users.forEachIndexed { i, e ->
-    if (i == 0) put("e:$e", e, 90.0)                               // straight down
-    else if (i <= 4) put("e:$e", e, 90.0 - 180.0 * i / 5.0)        // east arc
+  // Owner 2026-12-02 (swo.21): EVEN spacing — one regular polygon, no fussy arcs. Clockwise
+  // from ＋: ＋, the next three planets (NE/E), slot 1 straight down, the rest (W), 🗑,
+  // [💥 own msgs], [↩️ when reacting] — and at the default 8-planet ring the anchors fall
+  // exactly: ＋ 12 o'clock, slot 1 (👎) 6 o'clock, slot 6 (💯) 9 o'clock, 🗑 7:30.
+  val order = ArrayList<String>(); val labels = HashMap<String, String>()
+  fun item(id: String, label: String) { order += id; labels[id] = label }
+  item("plus", "＋")
+  users.drop(1).take(3).forEach { item("e:$it", it) }
+  item("e:${users[0]}", users[0])
+  users.drop(4).forEach { item("e:$it", it) }
+  item("delMe", "🗑")
+  if (canDeleteAll) item("delAll", "💥")
+  if (hasReaction) item("cancel", "↩️")   // always LAST, so it rides in beside ＋
+  order.forEachIndexed { i, id ->
+    val a = Math.toRadians(270.0 + 360.0 * i / order.size + phaseDeg)
+    list += DialNode(id, Offset(origin.x + (r * Math.cos(a)).toFloat(),
+                                origin.y + (r * Math.sin(a)).toFloat()), labels[id]!!)
   }
-  val west: List<Pair<String, String>> =
-    users.drop(5).map { "e:$it" to it } + listOf("delMe" to "🗑") +
-    (if (canDeleteAll) listOf("delAll" to "💥") else emptyList())
-  west.forEachIndexed { i, (id, label) -> put(id, label, 90.0 + 180.0 * (i + 1) / (west.size + 1)) }
-  if (hasReaction) put("cancel", "↩️", 250.0)                       // undo, beside ＋
   return list
 }
 private fun dialHitTest(origin: Offset, pointer: Offset, densityPx: Float, canDeleteAll: Boolean, phaseDeg: Float, emojis: List<String>, hasReaction: Boolean): String? =
   dialNodes(origin, densityPx, canDeleteAll, phaseDeg, emojis, hasReaction).firstOrNull {
-    (it.center - pointer).getDistance() < (if (it.big) 26f else 22f) * densityPx
+    (it.center - pointer).getDistance() < (if (it.big) 26f else 30f) * densityPx
   }?.id
 @Composable
 private fun ReactionDial(
@@ -519,11 +555,14 @@ private fun ReactionDial(
   myReaction: String?,
   canDeleteAll: Boolean,
   emojis: List<String>,
+  dragging: Boolean,
   onMove: (Offset) -> Unit,
   onUp: () -> Unit,
   onSelect: (String) -> Unit,
   onDismiss: () -> Unit
 ) {
+  fun angDeg(p: Offset): Float =
+    Math.toDegrees(Math.atan2((p.y - origin.y).toDouble(), (p.x - origin.x).toDouble())).toFloat()
   val nodes = dialNodes(origin, densityPx, canDeleteAll, phaseDeg, emojis, myReaction != null)
   Box(modifier = Modifier.fillMaxSize()
         .onPreviewKeyEvent { e ->
@@ -533,13 +572,23 @@ private fun ReactionDial(
         .pointerInput(canDeleteAll, emojis) {
           awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
+            var moved = false
             while (true) {
               val ev = awaitPointerEvent()
               val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
               if (!ch.pressed) break
               if ((ch.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                onMove(ch.position); ch.consume()   // drag = aim/spin; taps fall through untouched
+                moved = true
+                onMove(ch.position); ch.consume()   // drag = aim/spin
               }
+            }
+            // TAP (owner 2026-12-02): with a still ring a tap fires whatever sits under the
+            // finger (planet hit-test), else dismisses. This REPLACES per-planet clickables —
+            // one commit path, no double-fires.
+            if (!moved) {
+              val id = dialHitTest(origin, down.position, densityPx, canDeleteAll, phaseDeg,
+                                   emojis, myReaction != null)
+              if (id != null) onSelect(id) else onDismiss()
             }
             onUp()   // finger left the dial: snap the ring to slot alignment
           }
@@ -549,9 +598,24 @@ private fun ReactionDial(
       val dp = if (n.big) 24.dp else 18.dp
       val hot = n.id == hover
       val mine = n.id.startsWith("e:") && n.id.substring(2) == myReaction
-      // The highlighted planet ZOOMS (owner: "clicking on one… and it zooming").
+      // Owner 2026-12-02 (swo.21): "as you go towards it it gets bigger and others further
+      // away get proportionately smaller" — scale ∝ angular proximity to the focus (the lit
+      // planet, or the finger while dragging between planets). Ring at rest = all 1.0.
+      val focusDeg: Float? = when {
+        hover != null -> nodes.firstOrNull { it.id == hover }?.let { angDeg(it.center) }
+        dragging -> angDeg(pointer)
+        else -> null
+      }
+      val prox: Float = when {
+        n.big || focusDeg == null -> if (hot) 1.28f else 1f
+        else -> {
+          var d = Math.abs(angDeg(n.center) - focusDeg) % 360f
+          if (d > 180f) d = 360f - d
+          (1.35f - 0.8f * d / 180f).coerceIn(0.55f, 1.35f)
+        }
+      }
       val zoom by androidx.compose.animation.core.animateFloatAsState(
-        if (hot) 1.28f else 1f, androidx.compose.animation.core.tween(140), label = "dialzoom")
+        prox, androidx.compose.animation.core.tween(140), label = "dialzoom")
       Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
@@ -563,7 +627,6 @@ private fun ReactionDial(
           .graphicsLayer { scaleX = zoom; scaleY = zoom }
           .clip(CircleShape)
           .background(if (hot || mine) Color(0xFF1E2A44) else Color(0xE6141A24))
-          .clickable { onSelect(n.id) }
           .border(
             if (hot || mine) 2.dp else 1.dp,
             if (hot) GlassColors.AccentCyan else if (mine) GlassColors.AccentCyan else Color(0x33FFFFFF),
@@ -584,30 +647,18 @@ private fun ReactionDial(
         }
       }
     }
-    // Slide affordance (owner 2026-12-02): twin cyan ← → chevrons just outside the lit planet,
-    // marking that a sideways slide spins the ring either way (input is horizontal, so the
-    // arrows are horizontal — an honest affordance, not decoration).
-    val hotNode = nodes.firstOrNull { it.id == hover }
-    if (hotNode != null) {
+    // Owner 2026-12-02 (swo.21): "blue circle follow your finger as it slowly turns the
+    // dial" — a soft cyan ring rides the finger while the ring spins under it.
+    if (dragging) {
       Canvas(modifier = Modifier.fillMaxSize()) {
-        val off = (if (hotNode.big) 34f else 30f) * densityPx
-        val l = 7f * densityPx
-        val dx = (l * 0.75f)
-        val dy = (l * 0.55f)
-        val tipR = hotNode.center.x + off
-        val tipL = hotNode.center.x - off
-        val hy = hotNode.center.y
-        val right = Path().apply {
-          moveTo(tipR - dx, hy - dy); lineTo(tipR, hy); lineTo(tipR - dx, hy + dy)
-        }
-        val left = Path().apply {
-          moveTo(tipL + dx, hy - dy); lineTo(tipL, hy); lineTo(tipL + dx, hy + dy)
-        }
-        val st = Stroke(width = 3f * densityPx, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        drawPath(right, GlassColors.AccentCyan.copy(alpha = 0.9f), style = st)
-        drawPath(left, GlassColors.AccentCyan.copy(alpha = 0.9f), style = st)
+        drawCircle(color = GlassColors.AccentCyan.copy(alpha = 0.55f), radius = 15f * densityPx,
+          center = pointer, style = Stroke(width = 2.5f * densityPx))
+        drawCircle(color = GlassColors.AccentCyan.copy(alpha = 0.14f), radius = 15f * densityPx,
+          center = pointer)
       }
     }
+    // (swo.22: the twin cyan slide-chevrons were retired by the owner — "no need for the
+    //  arrows beside the blue highlighted circle"; the blue follow-cursor above teaches it.)
     // Soft dot marks the finger-land anchor (the 👆 emoji cursor was vetoed by the owner
     // 2026-12-02 — "pretend the blue outline is fine").
     Box(
@@ -893,6 +944,70 @@ private fun MessageBubble(
                   .background(if (reaction.mine) HERMES_SELF else INCOMING_BUBBLE)
                   .padding(horizontal = 4.dp, vertical = 1.dp)
               )
+            }
+          }
+        }
+      }
+    }
+  }
+}
+/**
+ * The ＋ popup: the big emoji list (owner 2026-12-02 — "adding the larger emoji list from
+ * landing on +"). A round glass sheet over the thread; picking any cell reacts through the
+ * very same onReact path the dial planets use, so demo mode and paired mode behave alike.
+ */
+private val PICKER_EMOJIS = listOf(
+  "\uD83D\uDC4D", "\uD83D\uDC4E", "\u2764\uFE0F", "\uD83D\uDD25", "\uD83E\uDD23",  // 👍 👎 ❤️ 🔥 😂
+  "\uD83D\uDE02", "\uD83D\uDE0D", "\uD83D\uDE0A", "\uD83D\uDE18", "\uD83D\uDE1C",  // 😄 😍 😊 😘 😜
+  "\uD83E\uDD14", "\uD83D\uDE43", "\uD83D\uDE34", "\uD83D\uDE22", "\uD83D\uDE2D",  // 🤔 🙃 😴 😢 😭
+  "\uD83D\uDE21", "\uD83D\uDC80", "\uD83E\uDD2F", "\uD83C\uDF89", "\uD83C\uDFB5",  // 😡 💀 🤯 🎉 🎵
+  "\uD83D\uDC4F", "\uD83D\uDE4F", "\uD83D\uDCAA", "\u270C\uFE0F", "\uD83D\uDD1E",  // 👏 🙏 💪 ✌️ 🔞
+  "\uD83D\uDCAF", "\uD83C\uDFC6", "\u26BD", "\uD83C\uDF7A", "\u2615",                // 💯 🏆 ⚽ 🍺 ☕
+  "\uD83D\uDE80", "\uD83C\uDF19", "\u2B50", "\uD83C\uDF39", "\uD83D\uDCF8",         // 🚀 🌙 ⭐ 🌹 📸
+  "\u2705", "\u274C", "\u2754", "\uD83D\uDC4F\uD83C\uDFFB", "\uD83C\uDF82"         // ✅ ❌ ❔ 🙋 🎂
+)
+
+@Composable
+private fun EmojiPickerGrid(onPick: (String) -> Unit, onDismiss: () -> Unit) {
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(androidx.compose.ui.graphics.Color(0xB3000000))
+      .clickable(onClick = onDismiss),
+    contentAlignment = Alignment.Center
+  ) {
+    Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      modifier = Modifier
+        .width(200.dp)
+        .height(300.dp)
+        .clip(RoundedCornerShape(28.dp))
+        .background(androidx.compose.ui.graphics.Color(0xF214181D))
+        .border(1.dp, GlassColors.AccentCyan.copy(alpha = 0.35f), RoundedCornerShape(28.dp))
+        .clickable(enabled = false) {}
+        .padding(top = 10.dp, bottom = 6.dp)
+    ) {
+      Text(
+        text = "React",
+        style = MaterialTheme.typography.caption2,
+        color = GlassColors.TextSecondary,
+        modifier = Modifier.padding(bottom = 4.dp)
+      )
+      Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+        PICKER_EMOJIS.chunked(5).forEach { row ->
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 1.dp)
+          ) {
+            row.forEach { e ->
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                  .size(36.dp)
+                  .clip(CircleShape)
+                  .background(androidx.compose.ui.graphics.Color(0x1FFFFFFF))
+                  .clickable { onPick(e) }
+              ) { Text(text = e, fontSize = 20.sp) }
             }
           }
         }
