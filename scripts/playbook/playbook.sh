@@ -111,11 +111,15 @@ s06_chatorb(){ # swo.23 CHECK: S06_orb = 4-planet cross (📞 up, 📌 right, �
   tolist || { echo "s06 FAIL: cannot reach list"; return 1; }
   record s06_chatorb 30
   sleep 1
-  $A shell input swipe 37 227 37 227 900; s; cap S06_orb          # long-press Kai AVATAR: cross at screen center (227,227), ±88px planets
-  tp "139 227"; s; s; cap S06_info                                 # ℹ️ left → info: 'Kai · Direct chat · id'
-  tp "227 40"; s                                                  # ✕ closes info
+  $A shell input swipe 37 227 37 227 900; s; cap S06_orb          # long-press Kai AVATAR: cross at center (227,227), ±88px
+  # swo.24 ZOOM PROOF: slide center→📞 and snapshot MID-DRAG — the approached planet swells,
+  # the rest shrink (dial law in flat space); release over 📞 fires the call.
+  $A shell input swipe 227 227 227 139 1800 & DRAG=$!; sleep 0.7; cap S06_zoom; wait $DRAG
+  s; s; cap S06_calling
+  tolist; sleep 1
   $A shell input swipe 37 227 37 227 900; s
-  tp "227 139"; s; s; cap S06_calling                             # 📞 up → call screen (row button retired, planet replaced it)
+  $A shell input swipe 227 227 139 227 1800 & DRAG=$!; sleep 0.7; cap S06_zoom2; wait $DRAG   # slide to ℹ️
+  s; s; cap S06_info                             # 📞 up → call screen (row button retired, planet replaced it)
   tolist || { echo "s06 FAIL after call"; return 1; }
   $A shell input swipe 37 370 37 370 900; s                       # long-press Ada avatar
   tp "227 315"; s; cap S06_confirm                                # 🗑 down → red ❗

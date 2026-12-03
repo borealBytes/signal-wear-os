@@ -1,6 +1,13 @@
 package com.wearosignal.app.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.hypot
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.offset
@@ -255,11 +262,57 @@ fun ConversationsScreen(
       // to 44dp and the menu is a 4-planet CROSS — ℹ️ up, 📞 right, 🗑 down, 📌 left — around the
       // chat's initial. The row phone button is retired; tap opens the chat, hold opens the orb.
       // Destructive stays at the bottom. 📞 only shows when a call is actually possible.
+      // swo.24 (owner: "do the planets get bigger as you go towards them... because we want
+      // that to happen too"): the cross inherits the reaction dial's MAGNETIC FOCUS. Touch
+      // anywhere and slide — the planet nearest the finger swells to 1.35x, the others shrink
+      // toward 0.55x (same distance law, same 140ms animation, same cyan lit ring). Release
+      // over a planet fires it; release over nothing (or the initial) dismisses. One gesture
+      // path, exactly like the dial — planets carry no separate clickables.
+      // Seat map: 📞 top (1:1 only), 📌 right when a call seat exists else TOP, 🗑 bottom
+      // (destructive keeps the bottom seat), ℹ️ left. No two planets ever share a seat.
+      val seats: List<Triple<String, Offset, String>> = buildList {
+        if (canCall) add(Triple("call", Offset(0f, -44f), "📞"))
+        add(Triple("pin", Offset(if (canCall) 44f else 0f, if (canCall) 0f else -44f), "📌"))
+        add(Triple("trash", Offset(0f, 44f), if (confirmDelete) "❗" else "🗑"))
+        add(Triple("info", Offset(-44f, 0f), "ℹ️"))
+      }
+      var crossFocus by remember { mutableStateOf<Offset?>(null) }   // finger, dp from center
+      val fire: (String) -> Unit = { id ->
+        when (id) {
+          "call" -> { selectedForMenu = null; onCall(target) }
+          "info" -> { selectedForMenu = null; infoFor = target }
+          "pin" -> { val ok = onTogglePin(target); if (ok) selectedForMenu = null else pinLimitNotice = true }
+          "trash" -> if (!confirmDelete) confirmDelete = true
+                     else { selectedForMenu = null
+ onDeleteConversation(target) }
+          else -> selectedForMenu = null
+        }
+      }
       Box(
         modifier = Modifier
           .fillMaxSize()
           .background(Color(0xEE050810))
-          .clickable { selectedForMenu = null }
+          .pointerInput(target) {
+            awaitEachGesture {
+              val down = awaitFirstDown(requireUnconsumed = false)
+              fun rel(p: Offset) = Offset((p.x - size.width / 2f) / density,
+                                         (p.y - size.height / 2f) / density)
+              crossFocus = rel(down.position)
+              while (true) {
+                val ev = awaitPointerEvent()
+                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                if (!ch.pressed) break
+                crossFocus = rel(ch.position); ch.consume()
+              }
+              val f = crossFocus
+              val hit = f?.let { o ->
+                seats.minByOrNull { hypot(o.x - it.second.x, o.y - it.second.y) }
+                  ?.takeIf { hypot(o.x - it.second.x, o.y - it.second.y) < 20f }?.first
+              }
+              crossFocus = null
+              fire(hit ?: "dismiss")
+            }
+          }
       ) {
         if (pinLimitNotice) {
           Text(
@@ -272,19 +325,26 @@ fun ConversationsScreen(
         }
         Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
           @Composable
-          fun planet(dx: Int, dy: Int, glyph: String, bg: Color, ring: Color, onTap: () -> Unit) {
+          fun planet(id: String, at: Offset, glyph: String, bg: Color, ring: Color) {
+            val f = crossFocus
+            val d = if (f == null) Float.MAX_VALUE
+                    else hypot(f.x - at.x, f.y - at.y)
+            val hot = f != null && d < 20f
+            // dial's law in flat space: 1.35 at the finger, floor .55 by 56dp out
+            val target1 = if (f == null) 1f else (1.35f - 0.8f * (d / 56f)).coerceIn(0.55f, 1.35f)
+            val scale by animateFloatAsState(target1, animationSpec = androidx.compose.animation.core.tween(140), label = "crossplanet")
             Box(
               contentAlignment = Alignment.Center,
               modifier = Modifier
-                .offset(x = dx.dp, y = dy.dp)
+                .offset(x = at.x.dp, y = at.y.dp)
+                .graphicsLayer { scaleX = scale; scaleY = scale }
                 .size(22.dp)
                 .clip(CircleShape)
                 .background(bg)
-                .border(2.dp, ring, CircleShape)
-                .clickable { onTap() }
+                .border(2.dp, if (hot) GlassColors.AccentCyan else ring, CircleShape)
             ) { Text(glyph, style = MaterialTheme.typography.title3) }
           }
-          // center: chat initial — tap = done (dismiss)
+          // center: chat initial — release here (or off-planet) = done
           Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -292,39 +352,25 @@ fun ConversationsScreen(
               .clip(CircleShape)
               .background(GlassColors.GlassTop)
               .border(2.dp, GlassColors.AccentCyan.copy(alpha = 0.8f), CircleShape)
-              .clickable { selectedForMenu = null }
           ) {
             Text(target.title.trim().take(1).uppercase(),
               style = MaterialTheme.typography.title3, color = Color.White)
           }
-          // ℹ️ left — chat info (name; group members)
-          planet(-44, 0, "ℹ️", Color(0xE6141A24), Color(0x33FFFFFF)) {
-            selectedForMenu = null
-            infoFor = target
-          }
-          // 📞 up — call (1:1 rows only; the row button was retired for this). Up = primary,
-          // and destructive keeps the bottom seat (repo convention).
-          if (canCall) {
-            planet(0, -44, "📞", Color(0xFF143024), Color(0x6666E0A8)) {
-              selectedForMenu = null
-              onCall(target)
+          seats.forEach { (id, at, glyph) ->
+            val bg = when {
+              id == "call" -> Color(0xFF143024)
+              id == "trash" && confirmDelete -> Color(0xFFD32F2F)
+              id == "trash" -> Color(0xE62A1A24)
+              id == "pin" && isPinned -> Color(0xFF1E2A44)
+              else -> Color(0xE6141A24)
             }
-          }
-          // (when a call is impossible — group/self rows — the right seat carries the pin
-          // instead of losing it, so the cross never sprouts a dead planet)
-          // 🗑 down — delete, second tap confirms
-          planet(0, 44, if (confirmDelete) "❗" else "🗑",
-                 if (confirmDelete) Color(0xFFD32F2F) else Color(0xE62A1A24),
-                 if (confirmDelete) Color(0xFFFF8A80) else Color(0x33FFFFFF)) {
-            if (!confirmDelete) confirmDelete = true
-            else { selectedForMenu = null; onDeleteConversation(target) }
-          }
-          // 📌 right (left when no call seat) — pin / unpin
-          planet(if (canCall) 44 else -44, 0, "📌",
-                 if (isPinned) Color(0xFF1E2A44) else Color(0xE6141A24),
-                 if (isPinned) GlassColors.AccentCyan else Color(0x33FFFFFF)) {
-            val ok = onTogglePin(target)
-            if (ok) selectedForMenu = null else pinLimitNotice = true
+            val ring = when {
+              id == "call" -> Color(0x6666E0A8)
+              id == "trash" && confirmDelete -> Color(0xFFFF8A80)
+              id == "pin" && isPinned -> GlassColors.AccentCyan
+              else -> Color(0x33FFFFFF)
+            }
+            planet(id, at, glyph, bg, ring)
           }
           Text(
             text = target.title,
