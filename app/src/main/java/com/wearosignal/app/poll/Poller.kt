@@ -50,7 +50,12 @@ object Poller {
     _progress.value = "Connecting…"
     var received = 0
     val drained = try {
-      AppDeps.retriever.drainQueue { envelopes ->
+      // swo.28: with instant receive ON the ReceiveService owns the socket and does the
+      // notifying; a poll drain here would race it for envelopes (both are correct on
+      // their own, but the point of the service is that nothing sits in the queue).
+      if (AppDeps.account.receivePushEnabled && com.wearosignal.app.receive.ReceiveService.alive) {
+        com.wearosignal.app.messages.MessageRetriever.Drained(emptyList(), incomplete = false)
+      } else AppDeps.retriever.drainQueue { envelopes ->
         received = envelopes
         _progress.value = "Received $envelopes"
       }

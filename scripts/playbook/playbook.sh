@@ -153,10 +153,13 @@ s07_tour(){  # CHECK: S07_a..d = every settings screen, slowly; S07_dialcard = R
   inthread
   $A shell input swipe 227 388 227 388 800; s; cap S07_fan
   tp "$(node Settings)"; s; cap S07_a
+  # swo.29: settings is a drill-down tree — the tour dives into Appearance for the dial
+  # editor, and the back gesture (hardware/g swipe) must return to the tree.
   $A shell input swipe 227 320 227 90 900; s; cap S07_b
-  $A shell input swipe 227 320 227 90 900; s; cap S07_c
+  tp "$(node Appearance)"; s; cap S07_c
   $A shell input swipe 227 320 227 90 900; s; cap S07_d
   $A shell input swipe 227 320 227 90 900; s; cap S07_dialcard
+  $A shell input keyevent 4; s; cap S07_back_to_tree
   tp "$(node 👎)"; tp "$(node 💯)"; s; s; cap S07_swapped
   $A shell input keyevent 4; s; inthread; anchor
   opendial; s

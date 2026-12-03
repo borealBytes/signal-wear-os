@@ -110,6 +110,11 @@ class AccountStore(context: Context) {
     get() = prefs.getBoolean("background_polling_enabled", true)
     set(value) = prefs.edit { putBoolean("background_polling_enabled", value) }
 
+  /** swo.28: opt-in instant push receive (persistent websocket). Off = poll only. */
+  var receivePushEnabled: Boolean
+    get() = prefs.getBoolean("receive_push_enabled", false)
+    set(value) = prefs.edit { putBoolean("receive_push_enabled", value) }
+
   /**
    * Whether reading a thread on the watch sends READ receipts to the senders. ON by default
    * since swo.12 (owner report: sender saw no read receipt): Signal accounts default to

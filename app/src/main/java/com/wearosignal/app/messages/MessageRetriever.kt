@@ -15,6 +15,7 @@ class MessageRetriever(private val processor: EnvelopeProcessor) {
   companion object {
     private val TAG = Log.tag(MessageRetriever::class)
     private const val KEEP_ALIVE_TOKEN = "drain"
+    private const val RECEIVE_TOKEN = "receive-service"
     private const val READ_TIMEOUT_MS = 10_000L
     private const val BATCH_SIZE = 64
 
@@ -96,5 +97,42 @@ class MessageRetriever(private val processor: EnvelopeProcessor) {
 
     AppDeps.account.lastPollAt = System.currentTimeMillis()
     return Drained(collected, incomplete)
+  }
+
+  /**
+   * swo.28 (owner: instant receive as an opt-in, battery tradeoff explicit in Settings):
+   * one iteration of the persistent receive loop driven by
+   * [com.wearosignal.app.receive.ReceiveService]. Connects if needed and waits up to
+   * [waitMs] for a single queue batch. An empty list means "queue empty — keep looping";
+   * a throw means real socket trouble and the service backs off before retrying.
+   * Unlike [drainQueue] this NEVER disconnects: the service owns the socket lifetime
+   * and ends it with [endReceiveLoop].
+   */
+  fun receiveBatch(waitMs: Long = 15_000): List<EnvelopeProcessor.IncomingMessage> {
+    val webSocket = AppDeps.net.authWebSocket
+    val collected = mutableListOf<EnvelopeProcessor.IncomingMessage>()
+    webSocket.registerKeepAliveToken(RECEIVE_TOKEN)
+    try {
+      webSocket.readMessageBatch(waitMs, BATCH_SIZE) { batch ->
+        for (response in batch) {
+          val message = processor.process(response.envelope, response.serverDeliveredTimestamp)
+          if (message != null && processor.store(message)) collected += message
+          webSocket.sendAck(response)
+        }
+      }
+    } catch (e: TimeoutException) {
+      // Connected but silent = queue empty. Any other state is a real failure.
+      if (webSocket.stateSnapshot != WebSocketConnectionState.CONNECTED) {
+        throw IOException("receive socket ${webSocket.stateSnapshot}", e)
+      }
+    }
+    AppDeps.account.lastPollAt = System.currentTimeMillis()
+    return collected
+  }
+
+  /** Loop teardown for [receiveBatch]: drop the keep-alive and cut the socket cleanly. */
+  fun endReceiveLoop() {
+    try { AppDeps.net.authWebSocket.removeKeepAliveToken(RECEIVE_TOKEN) } catch (_: Throwable) {}
+    try { AppDeps.net.authWebSocket.disconnect() } catch (_: Throwable) {}
   }
 }

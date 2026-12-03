@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import android.view.WindowManager
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.Icon
@@ -69,7 +70,9 @@ fun StatusScreen(
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val account = AppDeps.account
-  val listState = rememberScalingLazyListState()
+  var section by remember { mutableStateOf<SettingsSection?>(null) }
+  androidx.activity.compose.BackHandler(enabled = section != null) { section = null }
+  val listState = remember(section) { ScalingLazyListState() }
   var intervalMinutes by remember { mutableIntStateOf(account.pollIntervalMinutes) }
   var backgroundPolling by remember { mutableStateOf(account.backgroundPollingEnabled) }
   var readReceipts by remember { mutableStateOf(account.sendReadReceipts) }
@@ -77,6 +80,7 @@ fun StatusScreen(
   var mainStyle by remember { mutableStateOf(account.mainButtonStyle) }
   var mainPosition by remember { mutableStateOf(account.orbPosition) }
   var notifPreview by remember { mutableStateOf(account.notificationPreview) }
+  var receivePush by remember { mutableStateOf(account.receivePushEnabled) }
   var previewLines by remember { mutableStateOf(account.previewLines) }
   var screenshotProtection by remember { mutableStateOf(account.screenshotProtectionEnabled) }
   val dialSlots = remember { account.dialEmojis.toMutableStateList() }
@@ -90,18 +94,30 @@ fun StatusScreen(
       .fillMaxSize()
       .background(Brush.radialGradient(colors = listOf(Color(0xFF0E1729), Color(0xFF000000))))
   ) {
-    ScalingLazyColumn(state = listState) {
+    ScalingLazyColumn(
+      state = listState,
+      contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 26.dp, bottom = 34.dp)
+    ) {
       item {
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
           modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp)
         ) {
           Text(
-            text = stringResource(R.string.conversations_settings),
+            text = section?.title ?: stringResource(R.string.conversations_settings),
             style = MaterialTheme.typography.title3.copy(fontWeight = FontWeight.Bold),
             color = Color.White,
             textAlign = TextAlign.Center
           )
+          if (section != null) {
+            Text(
+              text = "back · swipe from the left edge",
+              style = MaterialTheme.typography.caption3,
+              color = GlassColors.TextSecondary,
+              textAlign = TextAlign.Center,
+              modifier = Modifier.padding(top = 2.dp)
+            )
+          }
           Text(
             text = account.e164 ?: stringResource(R.string.status_not_linked),
             style = MaterialTheme.typography.caption2,
@@ -136,14 +152,45 @@ fun StatusScreen(
         }
       }
 
+      if (section == null) {
+        item {
+          Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth()
+          ) {
+            SettingsSection.entries.forEach { s ->
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(vertical = 3.dp)
+                  .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
+                  .clickable { section = s }
+                  .padding(horizontal = 14.dp, vertical = 10.dp)
+              ) {
+                Text(
+                  text = s.title,
+                  style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
+                  color = Color.White
+                )
+                Text(text = s.sub + "   ›", style = MaterialTheme.typography.caption3, color = GlassColors.TextSecondary)
+              }
+            }
+          }
+        }
+      }
+      if (section == SettingsSection.STORAGE) {
       item {
         StorageCard()
       }
+      }
 
+      if (section == SettingsSection.PRIVACY) {
       item {
         PinCard()
       }
+      }
 
+      if (section == SettingsSection.DELIVERY) {
       item {
         GlassToggleCard(
           title = stringResource(R.string.status_notifications),
@@ -160,7 +207,25 @@ fun StatusScreen(
           }
         )
       }
+      }
 
+      if (section == SettingsSection.DELIVERY) {
+      item {
+        GlassToggleCard(
+          title = "Instant receive",
+          subtitle = if (receivePush) "Socket held open — pings land in seconds, uses more battery" else "Off — messages arrive on the poll schedule",
+          checked = receivePush,
+          onCheckedChange = { checked ->
+            receivePush = checked
+            account.receivePushEnabled = checked
+            if (checked) com.wearosignal.app.receive.ReceiveService.start(context)
+            else com.wearosignal.app.receive.ReceiveService.stop(context)
+          }
+        )
+      }
+      }
+
+      if (section == SettingsSection.DELIVERY) {
       if (backgroundPolling) {
         item {
           Row(
@@ -191,7 +256,9 @@ fun StatusScreen(
           }
         }
       }
+      }
 
+      if (section == SettingsSection.DELIVERY) {
       item {
         GlassToggleCard(
           title = stringResource(R.string.status_read_receipts),
@@ -205,7 +272,9 @@ fun StatusScreen(
           }
         )
       }
+      }
 
+      if (section == SettingsSection.PRIVACY) {
       item {
         GlassToggleCard(
           title = stringResource(R.string.status_lockscreen),
@@ -219,7 +288,9 @@ fun StatusScreen(
           }
         )
       }
+      }
 
+      if (section == SettingsSection.PRIVACY) {
       item {
         GlassToggleCard(
           title = stringResource(R.string.status_screenshots),
@@ -243,7 +314,9 @@ fun StatusScreen(
           }
         )
       }
+      }
 
+      if (section == SettingsSection.APPEAR) {
       // ── Reaction dial (fork section, owner 2026-12-02: "in the settings you should be
       // able to set which emojis are built into the planets") ────────────────────────────
       item {
@@ -321,7 +394,9 @@ fun StatusScreen(
           )
         }
       }
+      }
 
+      if (section == SettingsSection.APPEAR) {
       // ── Main button (fork section, orb-redesign) ─────────────────────────────
       item {
         Column(
@@ -369,7 +444,9 @@ fun StatusScreen(
           
         }
       }
+      }
 
+      if (section == SettingsSection.APPEAR) {
       // Orb position row (fork addition): where the single orb floats on the home pair.
       item {
         Text(
@@ -418,7 +495,9 @@ fun StatusScreen(
           modifier = Modifier.padding(top = 6.dp)
         )
       }
+      }
 
+      if (section == SettingsSection.APPEAR) {
       // ── Text zoom rescue (the Wear Kit's Settings read-out + reset; pinched yourself
       // illegible? double-tap anywhere, or reset here) ──────────────────────────────────
       item {
@@ -449,7 +528,9 @@ fun StatusScreen(
           }
         }
       }
+      }
 
+      if (section == SettingsSection.NOTIF) {
       // ── Message preview lines (fork section, owner 2026-12-02: "I want to choose how
       // many lines of message preview I could have") ────────────────────────────────
       item {
@@ -491,7 +572,9 @@ fun StatusScreen(
           }
         }
       }
+      }
 
+      if (section == SettingsSection.NOTIF) {
       // ── Notification preview privacy (fork section) ───────────────────────────
       item {
         Column(
@@ -551,7 +634,9 @@ fun StatusScreen(
           )
         }
       }
+      }
 
+      if (section == SettingsSection.DELIVERY) {
       if (BuildConfig.DEBUG) {
         item {
           Chip(
@@ -577,7 +662,9 @@ fun StatusScreen(
           )
         }
       }
+      }
 
+      if (section == SettingsSection.PRIVACY) {
       // Frosted Clear All Chats card
       item {
         Column(
@@ -620,7 +707,9 @@ fun StatusScreen(
           )
         }
       }
+      }
 
+      if (section == SettingsSection.ACCOUNT) {
       // Circular Unlink Watch button
       item {
         Column(
@@ -667,7 +756,9 @@ fun StatusScreen(
           )
         }
       }
+      }
 
+      if (section == SettingsSection.ACCOUNT) {
       item {
         Text(
           text = "${stringResource(R.string.app_name)} v${BuildConfig.VERSION_NAME}\n${stringResource(R.string.status_about)}",
@@ -676,6 +767,7 @@ fun StatusScreen(
           textAlign = TextAlign.Center,
           modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp)
         )
+      }
       }
     }
   }
@@ -915,3 +1007,13 @@ private fun StorageCard() {
   }
 }
 
+/** swo.29 (owner: "settings is quite getting long to scroll... make it a tree you
+ * dig down into"): the six settings sections behind the drill-down cards. */
+enum class SettingsSection(val title: String, val sub: String) {
+  DELIVERY("Delivery", "polling, instant receive, receipts"),
+  NOTIF("Notifications", "preview style and lines"),
+  APPEAR("Appearance", "orb, dial, text zoom"),
+  PRIVACY("Privacy", "app lock, screenshots, chats"),
+  STORAGE("Storage", "media cache budgets"),
+  ACCOUNT("Account", "unlink, version")
+}
