@@ -419,6 +419,37 @@ fun StatusScreen(
         )
       }
 
+      // ── Text zoom rescue (the Wear Kit's Settings read-out + reset; pinched yourself
+      // illegible? double-tap anywhere, or reset here) ──────────────────────────────────
+      item {
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier = Modifier.fillMaxWidth()
+        ) {
+          Text(
+            text = "Text zoom — ${"%.2f".format(account.uiTextScale)}×",
+            style = MaterialTheme.typography.caption3,
+            color = GlassColors.TextSecondary
+          )
+          Spacer(modifier = Modifier.height(6.dp))
+          Row(modifier = Modifier.padding(top = 2.dp)) {
+            MainButtonPreview(
+              selected = false,
+              onClick = { account.uiTextScale = 1f }
+            ) {
+              Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                  .size(44.dp)
+                  .clip(CircleShape)
+                  .background(Color(0xFF10161F))
+                  .border(1.dp, GlassColors.AccentCyan, CircleShape)
+              ) { Text("1.0×", style = MaterialTheme.typography.caption2, color = GlassColors.AccentCyan) }
+            }
+          }
+        }
+      }
+
       // ── Message preview lines (fork section, owner 2026-12-02: "I want to choose how
       // many lines of message preview I could have") ────────────────────────────────
       item {

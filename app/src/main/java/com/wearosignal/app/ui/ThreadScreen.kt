@@ -249,12 +249,12 @@ fun ThreadScreen(
     val rotFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(Unit) { runCatching { rotFocus.requestFocus() } }
     ScaledUi(pinch.floatValue) {
-    Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
-      Box(
-        modifier = Modifier
-          .matchParentSize()
-          .pinchTextScale { f -> pinch.floatValue = (pinch.floatValue * f).coerceIn(0.65f, 1.5f) }
-      )
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .pinchTextScale { f -> pinch.floatValue = UiFontScale.apply(pinch.floatValue, f) }
+        .rawDoubleTap { pinch.floatValue = UiFontScale.DEFAULT }
+    ) {
       ScalingLazyColumn(
       state = listState,
       // swo.26 (owner: "I should be able to be anywhere on the screen, and pinch should do

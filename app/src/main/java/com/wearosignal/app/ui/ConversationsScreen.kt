@@ -108,11 +108,12 @@ fun ConversationsScreen(
     val rotFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { rotFocus.requestFocus() } }
     ScaledUi(pinch.floatValue) {
-    Box(modifier = Modifier.fillMaxSize()) {
-      Box(
-        modifier = Modifier.matchParentSize()
-          .pinchTextScale { f -> pinch.floatValue = (pinch.floatValue * f).coerceIn(0.65f, 1.5f) }
-      )
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .pinchTextScale { f -> pinch.floatValue = UiFontScale.apply(pinch.floatValue, f) }
+        .rawDoubleTap { pinch.floatValue = UiFontScale.DEFAULT }
+    ) {
       ScalingLazyColumn(
       state = listState,
       modifier = Modifier
