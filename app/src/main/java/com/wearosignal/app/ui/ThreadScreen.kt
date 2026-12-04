@@ -363,20 +363,14 @@ fun ThreadScreen(
     }
 
     fullImagePath?.let { path ->
-      val bmp = remember(path) { AppDeps.attachments.decodeForDisplay(path)?.asImageBitmap() }
-      Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-          .fillMaxSize()
-          .background(Color.Black)
-          .clickable { fullImagePath = null }
-      ) {
-        if (bmp != null) {
-          Image(bitmap = bmp, contentDescription = "Photo", contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().padding(6.dp))
-        }
+      // swo.30 (owner: "zoom in and pan, just like on hermes wear os"): the kit's
+      // one-lane pinch/pan/double-tap viewer; decode at viewer scale (1400px) so
+      // zooming to 2.5x stays sharp. Tap closes (from fit), ✕ chip, edge swipe/hw back.
+      val bmp = remember(path) { AppDeps.attachments.decodeForViewer(path)?.asImageBitmap() }
+      if (bmp != null) {
+        ZoomableImageViewer(bitmap = bmp, caption = "") { fullImagePath = null }
+        BackHandler { fullImagePath = null }
       }
-      BackHandler { fullImagePath = null }
     }
     playingVideoPath?.let { path ->
       VideoPlayerOverlay(

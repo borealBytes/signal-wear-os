@@ -324,11 +324,19 @@ fun VideoPlayPill(contentColor: Color, onPlay: () -> Unit, modifier: Modifier = 
   }
 }
 
-/** Full-screen video player overlay; tap anywhere or press ✕ to close. */
+/**
+ * Full-screen video player — swo.30b (owner: "videos should work the same way. also no
+ * close button... back swipe or back button"): a real Dialog covers EVERYTHING (no orb
+ * ghosting over the video) and the system back is the only door. No chip, no tap-close.
+ */
 @Composable
 fun VideoPlayerOverlay(path: String, onDismiss: () -> Unit) {
+  androidx.compose.ui.window.Dialog(
+    onDismissRequest = onDismiss,
+    properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+  ) {
   Box(
-    modifier = Modifier.fillMaxSize().background(Color.Black).clickable(onClick = onDismiss),
+    modifier = Modifier.fillMaxSize().background(Color.Black),
     contentAlignment = Alignment.Center
   ) {
     AndroidView(
@@ -347,16 +355,7 @@ fun VideoPlayerOverlay(path: String, onDismiss: () -> Unit) {
       },
       modifier = Modifier.fillMaxSize()
     )
-    Button(
-      onClick = onDismiss,
-      colors = ButtonDefaults.secondaryButtonColors(),
-      modifier = Modifier
-        .align(Alignment.TopCenter)
-        .padding(top = 8.dp)
-        .size(32.dp)
-    ) {
-      Text("✕", style = MaterialTheme.typography.caption1)
-    }
+  }
   }
 }
 

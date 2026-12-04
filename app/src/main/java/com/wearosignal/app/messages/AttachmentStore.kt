@@ -342,6 +342,16 @@ class AttachmentStore(context: Context) {
     }
   }
 
+  /** Viewer-scale decode (zoom/pan): long edge capped at 1400 px, not the bubble target. */
+  fun decodeForViewer(path: String): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0) return null
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1400) sample *= 2
+    return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+  }
+
   /** Memory-safe decode for rendering: never exceeds [targetPx] on the long edge. */
   fun decodeForDisplay(path: String): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
