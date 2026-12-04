@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -824,11 +825,16 @@ private fun MessageBubble(
     RoundedCornerShape(14.dp, 14.dp, 14.dp, 4.dp)
   }
   Box(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+      // swo.32 (owner: "make this universal ... not all watches are the same
+      // resolution"): bubble width is a FRACTION of the row width — every watch,
+      // any density or diameter, gets the same proportion of its own round.
+      val bubbleMaxWidth = maxWidth * 0.94f
     Row(
       verticalAlignment = Alignment.Bottom,
       modifier = Modifier
         .align(if (fromSelf) Alignment.CenterEnd else Alignment.CenterStart)
-        .widthIn(max = 150.dp)
+      .widthIn(max = bubbleMaxWidth) // swo.32: fraction of the row, not fixed dp
     ) {
       if (isGroup && !fromSelf) {
         if (showSender) {
@@ -952,6 +958,7 @@ private fun MessageBubble(
         }
       }
     }
+      }
   }
 }
 /**
