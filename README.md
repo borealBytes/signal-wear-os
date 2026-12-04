@@ -5,8 +5,9 @@
 *Author: **Superior Byte Works, LLC** — Clayton Young.*
 
 An independent, open-source **Signal client for Wear OS**, rebuilt for round watch screens from a
-Galaxy Watch 4 up (Wear OS 3+ / API 30+, `armeabi-v7a` / `arm64-v8a`). This repository is the fork
-line maintained by **Superior Byte Works, LLC** ([@borealBytes](https://github.com/borealBytes)) of
+Galaxy Watch 4 up (Wear OS 3+ / API 30+, `armeabi-v7a` / `arm64-v8a`). This repository is a
+**standalone line** (not a GitHub fork object) maintained by **Superior Byte Works, LLC**
+([@borealBytes](https://github.com/borealBytes)), derived from
 [wearosignal](https://github.com/soycamiloypunto/wearosignal) by
 Cristian Camilo — a substantially re-worked line focused on watch-first interaction (orb fan,
 reaction dial, pinch-scaled text, bezel scrolling), a disciplined media cache with a global budget,
