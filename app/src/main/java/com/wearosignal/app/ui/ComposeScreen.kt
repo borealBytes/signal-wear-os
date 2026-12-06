@@ -424,7 +424,7 @@ private fun UserOrbit(
             CircleShape)
       ) {
         Text(entry.name.trim().take(1).uppercase(),
-          style = MaterialTheme.typography.title3, color = Color.White)
+          style = MaterialTheme.typography.title3, color = GlassColors.Ink)
       }
     }
     // center: search glyph, constant size (the dial's center law)

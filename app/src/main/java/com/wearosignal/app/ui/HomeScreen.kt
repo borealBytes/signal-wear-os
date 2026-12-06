@@ -79,7 +79,7 @@ fun HomeScreen(
   Box(
     modifier = Modifier
       .fillMaxSize()
-      .background(Brush.radialGradient(colors = listOf(Color(0xFF0E1729), Color(0xFF000000))))
+      .background(Brush.radialGradient(colors = listOf(GlassColors.WindowTop, GlassColors.WindowBottom)))
   ) {
     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
       Box(modifier = Modifier.fillMaxSize().onPreviewKeyEvent { e ->

@@ -62,11 +62,12 @@ class MainActivity : ComponentActivity() {
       // swo.33: reassign the live GlassColors palette before composing the tree.
       // Reading revision + uiMode + pref here means any theme flip recomposes and
       // repaints the whole app from the new scheme.
-      androidx.compose.runtime.remember(
+      val scheme = androidx.compose.runtime.remember(
         AppDeps.account.themeMode, SwoThemeState.revision.intValue,
         resources.configuration.uiMode
-      ) { GlassColors.applyTheme(schemeFor(SwoThemeMode.fromId(AppDeps.account.themeMode), resources.configuration.uiMode)) }
-      MaterialTheme {
+      ) { schemeFor(SwoThemeMode.fromId(AppDeps.account.themeMode), resources.configuration.uiMode) }
+      GlassColors.applyTheme(scheme)
+      MaterialTheme(colors = scheme.wearColors()) {
         var unlockedNow by androidx.compose.runtime.remember {
           androidx.compose.runtime.mutableStateOf(AppLock.unlocked)
         }

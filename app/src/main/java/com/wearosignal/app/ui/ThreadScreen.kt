@@ -436,7 +436,7 @@ private fun ChatSettingsOverlay(
           Text(
             text = stringResource(R.string.chat_settings_title),
             style = MaterialTheme.typography.title3,
-            color = Color.White,
+            color = GlassColors.Ink,
             textAlign = TextAlign.Center
           )
           Text(
@@ -947,7 +947,7 @@ private fun MessageBubble(
               Text(
                 text = if (reaction.count > 1) "${reaction.emoji} ${reaction.count}" else reaction.emoji,
                 style = MaterialTheme.typography.caption3,
-                color = Color.White,
+                color = if (reaction.mine) GlassColors.BubbleText else GlassColors.BubbleIncomingText,
                 modifier = Modifier
                   .padding(end = 2.dp)
                   .clip(RoundedCornerShape(8.dp))

@@ -127,7 +127,7 @@ fun ConversationsScreen(
           Text(
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.title3.copy(fontWeight = FontWeight.Bold),
-            color = Color.White,
+            color = GlassColors.Ink,
             textAlign = TextAlign.Center
           )
           Text(
@@ -210,7 +210,7 @@ fun ConversationsScreen(
                   Text(
                     text = "$prefix${conversation.title}$suffix",
                     style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
-                    color = Color.White,
+                    color = GlassColors.Ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = if (isSelfRow) Modifier.weight(1f)
@@ -230,7 +230,7 @@ fun ConversationsScreen(
                     conversation.lastBody
                   },
                   style = MaterialTheme.typography.body2,
-                  color = Color(0xFFD6E0F5),
+                  color = GlassColors.InkMuted,
                   // swo.26 (owner: "I want to choose how many lines of message preview I
                   // could have... as I zoom out... show more message preview"): settings
                   // pick 0-5; each zoom-out tier buys a bonus line — small text = more
@@ -366,7 +366,7 @@ fun ConversationsScreen(
               .border(2.dp, GlassColors.AccentCyan.copy(alpha = 0.8f), CircleShape)
           ) {
             Text(target.title.trim().take(1).uppercase(),
-              style = MaterialTheme.typography.title3, color = Color.White)
+              style = MaterialTheme.typography.title3, color = GlassColors.Ink)
           }
           seats.forEach { (id, at, glyph) ->
             val bg = when {
@@ -428,7 +428,7 @@ fun ConversationsScreen(
             .padding(horizontal = 18.dp, vertical = 24.dp)
         ) {
           Avatar(name = target.title, colorKey = target.peer, avatarKey = target.peer, size = 44.dp)
-          Text(target.title, style = MaterialTheme.typography.title2, color = Color.White,
+          Text(target.title, style = MaterialTheme.typography.title2, color = GlassColors.Ink,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
           Text(
             if (target.isGroup) "${memberAcis.size + 1} members · group" else "Direct chat",
@@ -438,7 +438,7 @@ fun ConversationsScreen(
             Spacer(modifier = Modifier.height(8.dp))
             memberAcis.forEach { aci ->
               Text(nameByAci[aci] ?: aci.take(8) + "…",
-                style = MaterialTheme.typography.body2, color = Color(0xFFD6E0F5),
+                style = MaterialTheme.typography.body2, color = GlassColors.InkMuted,
                 modifier = Modifier.padding(vertical = 2.dp))
             }
           } else if (!target.isGroup) {

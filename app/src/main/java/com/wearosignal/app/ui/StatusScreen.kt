@@ -106,7 +106,7 @@ fun StatusScreen(
           Text(
             text = section?.title ?: stringResource(R.string.conversations_settings),
             style = MaterialTheme.typography.title3.copy(fontWeight = FontWeight.Bold),
-            color = Color.White,
+            color = GlassColors.Ink,
             textAlign = TextAlign.Center
           )
           if (section != null) {
@@ -170,7 +170,7 @@ fun StatusScreen(
                 Text(
                   text = s.title,
                   style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
-                  color = Color.White
+                  color = GlassColors.Ink
                 )
                 Text(text = s.sub + "   ›", style = MaterialTheme.typography.caption3, color = GlassColors.TextSecondary)
               }
@@ -249,7 +249,7 @@ fun StatusScreen(
                 Text(
                   text = "${mins}m",
                   style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
-                  color = Color.White
+                  color = GlassColors.Ink
                 )
               }
             }
@@ -331,7 +331,7 @@ fun StatusScreen(
           Text(
             text = stringResource(R.string.status_dial_title),
             style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
-            color = Color.White
+            color = GlassColors.Ink
           )
           Spacer(modifier = Modifier.height(4.dp))
           Text(
@@ -410,7 +410,7 @@ fun StatusScreen(
           Text(
             text = stringResource(R.string.main_button_section),
             style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
-            color = Color.White,
+            color = GlassColors.Ink,
             textAlign = TextAlign.Center
           )
           Spacer(modifier = Modifier.height(8.dp))
@@ -631,7 +631,7 @@ fun StatusScreen(
           Text(
             text = stringResource(R.string.notif_preview_section),
             style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
-            color = Color.White,
+            color = GlassColors.Ink,
             textAlign = TextAlign.Center
           )
           Spacer(modifier = Modifier.height(6.dp))
@@ -958,7 +958,7 @@ private fun StorageCard() {
   fun bucketBar(label: String, used: Long, capMb: Int) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(text = label, style = MaterialTheme.typography.body2, color = Color.White)
+        Text(text = label, style = MaterialTheme.typography.body2, color = GlassColors.Ink)
         Text(
           text = fmt(used) + " / " + capMb + " MB",
           style = MaterialTheme.typography.body2,
@@ -989,13 +989,13 @@ private fun StorageCard() {
       horizontalArrangement = Arrangement.SpaceBetween,
       modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
     ) {
-      Text(text = title, style = MaterialTheme.typography.body2, color = Color.White)
+      Text(text = title, style = MaterialTheme.typography.body2, color = GlassColors.Ink)
       Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
           contentAlignment = Alignment.Center,
           modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1A1D22))
             .clickable { val v = (value - 10).coerceIn(10, 2000); onChange(v); apply { } }
-        ) { Text("\u2212", color = Color.White, style = MaterialTheme.typography.title3) }
+        ) { Text("\u2212", color = GlassColors.Ink, style = MaterialTheme.typography.title3) }
         Text(
           text = " $value MB ",
           style = MaterialTheme.typography.body2,
@@ -1006,7 +1006,7 @@ private fun StorageCard() {
           contentAlignment = Alignment.Center,
           modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1A1D22))
             .clickable { val v = (value + 10).coerceIn(10, 2000); onChange(v); apply { } }
-        ) { Text("+", color = Color.White, style = MaterialTheme.typography.title3) }
+        ) { Text("+", color = GlassColors.Ink, style = MaterialTheme.typography.title3) }
       }
     }
   }

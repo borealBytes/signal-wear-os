@@ -43,7 +43,31 @@ class Scheme(
   val AccentGlow: Color,
   val BubbleIncomingText: Color,
   val BubbleText: Color,
+  /** Primary text ink (also drives MaterialTheme onBackground/onSurface). */
+  val Ink: Color,
+  /** Slightly softer ink for previews/subtitles painted on the canvas. */
+  val InkMuted: Color,
+  val IsLight: Boolean,
 )
+
+/** swo.33: bridge the scheme into the Wear Material theme so every stock component
+ *  (Text defaults, ScreenScaffold surfaces, TimeText, selection tints) repaints too —
+ *  patching only our own tokens left the system layer frozen in dark. */
+fun Scheme.wearColors(): androidx.wear.compose.material.Colors =
+  androidx.wear.compose.material.Colors(
+    primary = AccentBlue,
+    primaryVariant = AccentDeepBlue,
+    secondary = AccentCyan,
+    secondaryVariant = AccentCyan,
+    background = WindowBottom,
+    onBackground = Ink,
+    surface = GlassTop,
+    onSurface = Ink,
+    onSurfaceVariant = TextSecondary,
+    error = androidx.compose.ui.graphics.Color(0xFFEF5350),
+    onPrimary = androidx.compose.ui.graphics.Color.White,
+    onSecondary = androidx.compose.ui.graphics.Color.White,
+  )
 
 /** swo.33: bumped whenever the wearer flips a theme; the MainActivity root reads it
  *  so the whole tree recomposes and repaints from the reassigned GlassColors. */
@@ -64,6 +88,7 @@ val MidnightScheme = Scheme(
   SwitchOffTrack = Color(0xFF2B3242), SwitchOffTrack2 = Color(0xFF1F2533),
   AccentGlow = Color(0xFF0284C7),
   BubbleIncomingText = Color(0xFFE9EEF7), BubbleText = Color(0xFFFFFFFF),
+  Ink = Color(0xFFE9EEF7), InkMuted = Color(0xFFD6E0F5), IsLight = false,
 )
 
 val DaylightScheme = Scheme(
@@ -78,6 +103,7 @@ val DaylightScheme = Scheme(
   SwitchOffTrack = Color(0xFFB9C6D8), SwitchOffTrack2 = Color(0xFF9FB2CB),
   AccentGlow = Color(0xFF0284C7),
   BubbleIncomingText = Color(0xFF101828), BubbleText = Color(0xFFFFFFFF),
+  Ink = Color(0xFF0F1722), InkMuted = Color(0xFF44516B), IsLight = true,
 )
 
 val AmoLEDscheme = Scheme(
@@ -92,6 +118,7 @@ val AmoLEDscheme = Scheme(
   SwitchOffTrack = Color(0xFF171C26), SwitchOffTrack2 = Color(0xFF0B0E14),
   AccentGlow = Color(0xFF0284C7),
   BubbleIncomingText = Color(0xFFE6EBF5), BubbleText = Color(0xFFFFFFFF),
+  Ink = Color(0xFFE6EBF5), InkMuted = Color(0xFFD6E0F5), IsLight = false,
 )
 
 fun schemeFor(mode: SwoThemeMode, uiNightMode: Int): Scheme = when (mode) {

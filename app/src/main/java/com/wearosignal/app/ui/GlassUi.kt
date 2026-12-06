@@ -57,6 +57,8 @@ object GlassColors {
   var SwitchOffTrack2 = Color(0xFF1F2533)
   var BubbleIncomingText = Color(0xFFE9EEF7)
   var BubbleText = Color(0xFFFFFFFF)
+  var Ink = Color(0xFFE9EEF7)
+  var InkMuted = Color(0xFFD6E0F5)
 
   fun applyTheme(s: Scheme) {
     AccentCyan = s.AccentCyan; AccentBlue = s.AccentBlue; AccentDeepBlue = s.AccentDeepBlue
@@ -70,6 +72,7 @@ object GlassColors {
     WindowTop = s.WindowTop; WindowBottom = s.WindowBottom
     SwitchOffTrack = s.SwitchOffTrack; SwitchOffTrack2 = s.SwitchOffTrack2
     BubbleIncomingText = s.BubbleIncomingText; BubbleText = s.BubbleText
+    Ink = s.Ink; InkMuted = s.InkMuted
   }
 }
 
