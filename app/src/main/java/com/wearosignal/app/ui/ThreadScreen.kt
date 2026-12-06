@@ -105,9 +105,10 @@ import java.util.Date
 import java.util.Locale
 // Hermes Wear OS chat tokens (docs/SPEC.md shipped palette): both pills sit on the
 // launcher-dark slate; the owner's timestamps ride the app accent blue.
-private val INCOMING_BUBBLE = Color(0xFF1A1D22)
-private val HERMES_SELF = Color(0xFF1E2A44)
-private val HERMES_STAMP = Color(0xFF7A9CC6)
+// swo.33: theme-routed (dynamic getters into the live palette object)
+private val INCOMING_BUBBLE get() = GlassColors.BubbleIncoming
+private val HERMES_SELF get() = GlassColors.BubbleOutgoing
+private val HERMES_STAMP get() = GlassColors.Stamp
 /** The fixed reaction palette (Signal's defaults) — a full emoji picker is unusable at watch size. */
 // Owner ruling 2026-12-02: thumbs-up is the default reply (it is where the finger lands);
 // the ring carries the rest of Signal’s six, the delete pair and the “+” — full 360°.
@@ -903,7 +904,7 @@ private fun MessageBubble(
             .padding(horizontal = 8.dp, vertical = 5.dp)
             .shotBlur(if (message.fromSelf) "own:${message.sentAt}" else "attach:${message.sentAt}")
         ) {
-          val contentColor = Color.White
+          val contentColor = if (fromSelf) GlassColors.BubbleText else GlassColors.BubbleIncomingText
           if (message.attachmentType != null) {
             AttachmentContent(
               message = message,

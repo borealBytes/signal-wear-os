@@ -30,18 +30,47 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 
-/** Liquid Glass / frosted dark surface tokens for WearOSignal. */
+/**
+ * Live surface tokens. swo.33: these were fixed constants; they are now a mutable
+ * palette that SwoTheme (MainActivity root) reassigns wholesale from the active
+ * Scheme — so every screen repaints on a theme change with zero call-site churn.
+ * Defaults are the original MIDNIGHT values: untouched unless a theme is picked.
+ */
 object GlassColors {
-  val AccentCyan = Color(0xFF38BDF8)
-  val AccentBlue = Color(0xFF0EA5E9)
-  val AccentDeepBlue = Color(0xFF0369A1)
-  val GlassTop = Color(0xD91A2234)
-  val GlassBottom = Color(0xB80E1320)
-  val PinnedGlassTop = Color(0xE01D2A44)
-  val PinnedGlassBottom = Color(0xC2111A2E)
-  val RimTop = Color(0x4DFFFFFF)
-  val RimBottom = Color(0x14FFFFFF)
-  val TextSecondary = Color(0xFF9FB0CE)
+  var AccentCyan = Color(0xFF38BDF8)
+  var AccentBlue = Color(0xFF0EA5E9)
+  var AccentDeepBlue = Color(0xFF0369A1)
+  var AccentGlow = Color(0xFF0284C7)
+  var GlassTop = Color(0xD91A2234)
+  var GlassBottom = Color(0xB80E1320)
+  var PinnedGlassTop = Color(0xE01D2A44)
+  var PinnedGlassBottom = Color(0xC2111A2E)
+  var RimTop = Color(0x4DFFFFFF)
+  var RimBottom = Color(0x14FFFFFF)
+  var TextSecondary = Color(0xFF9FB0CE)
+  var BubbleIncoming = Color(0xFF1A1D22)
+  var BubbleOutgoing = Color(0xFF1E2A44)
+  var Stamp = Color(0xFF7A9CC6)
+  var WindowTop = Color(0xFF0E1729)
+  var WindowBottom = Color(0xFF000000)
+  var SwitchOffTrack = Color(0xFF2B3242)
+  var SwitchOffTrack2 = Color(0xFF1F2533)
+  var BubbleIncomingText = Color(0xFFE9EEF7)
+  var BubbleText = Color(0xFFFFFFFF)
+
+  fun applyTheme(s: Scheme) {
+    AccentCyan = s.AccentCyan; AccentBlue = s.AccentBlue; AccentDeepBlue = s.AccentDeepBlue
+    AccentGlow = s.AccentGlow
+    GlassTop = s.GlassTop; GlassBottom = s.GlassBottom
+    PinnedGlassTop = s.PinnedGlassTop; PinnedGlassBottom = s.PinnedGlassBottom
+    RimTop = s.RimTop; RimBottom = s.RimBottom
+    TextSecondary = s.TextSecondary
+    BubbleIncoming = s.BubbleIncoming; BubbleOutgoing = s.BubbleOutgoing
+    Stamp = s.Stamp
+    WindowTop = s.WindowTop; WindowBottom = s.WindowBottom
+    SwitchOffTrack = s.SwitchOffTrack; SwitchOffTrack2 = s.SwitchOffTrack2
+    BubbleIncomingText = s.BubbleIncomingText; BubbleText = s.BubbleText
+  }
 }
 
 fun Modifier.liquidGlassSurface(
@@ -83,9 +112,9 @@ fun GlassSwitchPill(
   height: Dp = 24.dp
 ) {
   val trackBrush = if (checked) {
-    Brush.horizontalGradient(listOf(Color(0xFF0284C7), Color(0xFF38BDF8)))
+    Brush.horizontalGradient(listOf(GlassColors.AccentGlow, GlassColors.AccentCyan))
   } else {
-    Brush.horizontalGradient(listOf(Color(0xFF2B3242), Color(0xFF1F2533)))
+    Brush.horizontalGradient(listOf(GlassColors.SwitchOffTrack, GlassColors.SwitchOffTrack2))
   }
   Box(
     modifier = Modifier

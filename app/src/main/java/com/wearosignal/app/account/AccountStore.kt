@@ -110,6 +110,11 @@ class AccountStore(context: Context) {
     get() = prefs.getBoolean("background_polling_enabled", true)
     set(value) = prefs.edit { putBoolean("background_polling_enabled", value) }
 
+  /** swo.33: theme id — midnight (default) | daylight | amoled | auto. */
+  var themeMode: String
+    get() = prefs.getString("theme_mode", "midnight") ?: "midnight"
+    set(value) = prefs.edit { putString("theme_mode", value) }
+
   /** swo.28: opt-in instant push receive (persistent websocket). Off = poll only. */
   var receivePushEnabled: Boolean
     get() = prefs.getBoolean("receive_push_enabled", false)

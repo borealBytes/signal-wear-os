@@ -98,7 +98,7 @@ fun ConversationsScreen(
       .fillMaxSize()
       .background(
         Brush.radialGradient(
-          colors = listOf(Color(0xFF0E1729), Color(0xFF000000))
+          colors = listOf(GlassColors.WindowTop, GlassColors.WindowBottom)
         )
       )
   ) {
