@@ -18,7 +18,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -93,6 +96,9 @@ fun ConversationsScreen(
 ) {
   val listState = rememberScalingLazyListState()
   var selectedForMenu by remember { mutableStateOf<ConversationRow?>(null) }
+      // swo.37c: the ring opens around the PRESS POINT (owner: "the planets should be
+      // centered around the click point. Right now, they're offset, so that's not right")
+      var menuOrigin by remember { mutableStateOf(Offset.Zero) }
   var infoFor by remember { mutableStateOf<ConversationRow?>(null) }   // swo.23 info orb → chat info
   androidx.compose.runtime.LaunchedEffect(selectedForMenu, infoFor) {
     com.wearosignal.app.AppDeps.chatMenuOpen.value = selectedForMenu != null || infoFor != null
@@ -188,14 +194,21 @@ fun ConversationsScreen(
           val conversation = conversations[i]
           val isPinned = conversation.peer in pinnedPeers
           val isSelfRow = conversation.peer == com.wearosignal.app.AppDeps.account.aci?.toString()
+          val rowCoords = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
           Column(
             modifier = Modifier
+              .onGloballyPositioned { rowCoords.value = it }
               .fillMaxWidth(0.94f)
               .padding(vertical = 3.dp)
               .liquidGlassSurface(shape = RoundedCornerShape(22.dp), pinned = isPinned)
               .combinedClickable(
                 onClick = { onOpen(conversation) },
                 onLongClick = {
+                  val c = rowCoords.value
+                  if (c != null) {
+                    val t = c.localToRoot(Offset.Zero)
+                    menuOrigin = Offset(t.x + c.size.width / 2f, t.y + c.size.height / 2f)
+                  }
                   selectedForMenu = conversation
                   confirmDelete = false
                   pinLimitNotice = false
@@ -335,6 +348,15 @@ fun ConversationsScreen(
         }
       }
       val ringStep = 360f / ids.size
+      var stageSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+      val ringDens = androidx.compose.ui.platform.LocalDensity.current.density
+      val ringRPx = 62f * ringDens
+      // press-point origin, clamped so planets and the title below stay on screen
+      fun clampOrigin(o: Offset, w: Int, h: Int): Offset {
+        val mx = ringRPx + 20f * ringDens
+        val my = ringRPx + 20f * ringDens
+        return Offset(o.x.coerceIn(mx, (w - mx).coerceAtLeast(mx)), o.y.coerceIn(my, (h - my).coerceAtLeast(my)))
+      }
       // ring rotation: drags write dragPhase directly; release hands it to an
       // Animatable that eases to the nearest slot alignment (the dial's snap law).
       val snapAnim = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -354,10 +376,12 @@ fun ConversationsScreen(
         modifier = Modifier
           .fillMaxSize()
           .background(Color(0xEE050810))
-          .pointerInput(target, ids, confirmDelete) {
+          .onSizeChanged { stageSize = it }
+          .pointerInput(target, ids, confirmDelete, menuOrigin) {
             awaitEachGesture {
               val down = awaitFirstDown(requireUnconsumed = false)
-              val cx = size.width / 2f; val cy = size.height / 2f
+              val c0 = clampOrigin(menuOrigin, size.width, size.height)
+              val cx = c0.x; val cy = c0.y
               val rPx = 62f * density
               fun rel(pt: Offset) = Offset(pt.x - cx, pt.y - cy)
               val ang0 = angOf(rel(down.position))
@@ -408,29 +432,25 @@ fun ConversationsScreen(
           )
         }
         // the cyan follower, riding the finger over the whole stage (dial swo.21 law)
+        val oc = clampOrigin(menuOrigin, stageSize.width, stageSize.height)
         ringRel?.let { r ->
           Canvas(modifier = Modifier.fillMaxSize()) {
-            val c = Offset(size.width / 2f + r.x, size.height / 2f + r.y)
+            val c = Offset(oc.x + r.x, oc.y + r.y)
             drawCircle(color = GlassColors.AccentCyan.copy(alpha = 0.55f), radius = 15f * density,
               center = c, style = Stroke(width = 2.5f * density))
             drawCircle(color = GlassColors.AccentCyan.copy(alpha = 0.14f), radius = 15f * density, center = c)
           }
         }
-        Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
-          // swo.37b (owner: "the center icon should be the same as the circle with
-          // the name... if it's an icon, it should be the icon image; if it's just
-          // the letter, it should be the letter with the same color background as
-          // on the person... or a bigger button size in the middle"): the ring's
-          // heart IS the chat's avatar — the cached profile photo when the contact
-          // has one, else their letter tile in their own avatar color — rendered
-          // by the same Avatar() the rows use, promoted to 44dp.
+        run {
+          val phase = if (ringDragging) dragPhase else snapAnim.value
+          val pointerDeg = ringRel?.let { angOf(it) }
           Avatar(
             name = target.title, colorKey = target.peer, avatarKey = target.peer,
             size = 44.dp,
-            modifier = Modifier.border(2.dp, GlassColors.AccentCyan.copy(alpha = 0.8f), CircleShape)
+            modifier = Modifier
+              .offset { androidx.compose.ui.unit.IntOffset((oc.x - 22.dp.toPx()).toInt(), (oc.y - 22.dp.toPx()).toInt()) }
+              .border(2.dp, GlassColors.AccentCyan.copy(alpha = 0.8f), CircleShape)
           )
-          val phase = if (ringDragging) dragPhase else snapAnim.value
-          val pointerDeg = ringRel?.let { angOf(it) }
           centersRel(62.dp.value, phase).forEach { (id, at) ->
             val hot = id == ringHover
             val zoom = when {
@@ -446,7 +466,8 @@ fun ConversationsScreen(
             Box(
               contentAlignment = Alignment.Center,
               modifier = Modifier
-                .offset(x = at.x.dp - 18.dp, y = at.y.dp - 18.dp)
+                .offset { androidx.compose.ui.unit.IntOffset((oc.x + at.x * ringDens - 18.dp.toPx()).toInt(),
+                                                             (oc.y + at.y * ringDens - 18.dp.toPx()).toInt()) }
                 .graphicsLayer { scaleX = zoomAnim; scaleY = zoomAnim }
                 .size(36.dp)
                 .clip(CircleShape)
@@ -458,8 +479,11 @@ fun ConversationsScreen(
             text = target.title,
             style = MaterialTheme.typography.caption3,
             color = GlassColors.TextSecondary,
+            textAlign = TextAlign.Center,
             maxLines = 1,
-            modifier = Modifier.offset(y = 82.dp)
+            modifier = Modifier
+              .offset { androidx.compose.ui.unit.IntOffset((oc.x - 60.dp.toPx()).toInt(), (oc.y + 30.dp.toPx()).toInt()) }
+              .width(120.dp)
           )
         }
       }
