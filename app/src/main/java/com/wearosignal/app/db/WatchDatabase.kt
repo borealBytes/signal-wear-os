@@ -1,14 +1,161 @@
 package com.wearosignal.app.db
 
 import android.content.Context
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteOpenHelper
+import android.util.Log
+import androidx.core.content.edit
+import com.wearosignal.app.crypto.KeystoreSecretBox
+import net.zetetic.database.sqlcipher.SQLiteDatabase
+import net.zetetic.database.sqlcipher.SQLiteOpenHelper
+import java.io.File
+import java.io.FileInputStream
+import java.security.SecureRandom
 
 /**
- * Single SQLite database holding the Signal protocol stores (per account identity: "aci"/"pni"),
- * received messages, and the contact-name cache.
+ * Single SQLCipher-encrypted SQLite database holding the Signal protocol stores
+ * (per account identity: "aci"/"pni"), received messages, and the contact-name cache.
+ *
+ * The 256-bit database passphrase is generated once via [SecureRandom] and stored encrypted
+ * at rest with Android Keystore AES-256-GCM ([KeystoreSecretBox]). Existing plaintext
+ * databases from versions <= 0.0.9 are transparently migrated in-place without losing chats.
  */
-class WatchDatabase(context: Context) : SQLiteOpenHelper(context, "wearsignal.db", null, 9) {
+class WatchDatabase(context: Context) : SQLiteOpenHelper(
+  context.applicationContext,
+  DB_NAME,
+  prepareAndGetPassphrase(context.applicationContext),
+  null,
+  DB_VERSION,
+  0,
+  null,
+  null,
+  false
+) {
+
+  companion object {
+    private const val TAG = "WatchDatabase"
+    private const val DB_NAME = "wearsignal.db"
+    private const val DB_VERSION = 9
+    private const val PREFS_NAME = "wearsignal_db_crypto"
+    private const val KEY_PASSPHRASE = "db_passphrase_v1"
+    private val SQLITE_PLAINTEXT_HEADER = "SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)
+
+    @Volatile
+    private var nativeLoaded = false
+
+    @Synchronized
+    private fun ensureNativeLoaded() {
+      if (!nativeLoaded) {
+        System.loadLibrary("sqlcipher")
+        nativeLoaded = true
+      }
+    }
+
+    @Synchronized
+    private fun getOrCreatePassphrase(context: Context): String {
+      val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+      prefs.getString(KEY_PASSPHRASE, null)?.let { stored ->
+        return KeystoreSecretBox.decrypt(stored)
+      }
+      val raw = ByteArray(32)
+      SecureRandom().nextBytes(raw)
+      val hex = raw.joinToString("") { "%02x".format(it) }
+      prefs.edit { putString(KEY_PASSPHRASE, KeystoreSecretBox.encrypt(hex)) }
+      return hex
+    }
+
+    @Synchronized
+    private fun prepareAndGetPassphrase(context: Context): String {
+      ensureNativeLoaded()
+      val passphrase = getOrCreatePassphrase(context)
+      if (isPlaintextSqlite(context.getDatabasePath(DB_NAME))) {
+        migratePlaintextIfNeeded(context, passphrase)
+        // swo.35b: a failed migration must never brick boot — open unencrypted this
+        // session and retry next launch (upstream's version crashes on the key mismatch).
+        if (isPlaintextSqlite(context.getDatabasePath(DB_NAME))) {
+          Log.e(TAG, "DB still plaintext after migration attempt — running unencrypted this session")
+          return ""
+        }
+      }
+      return passphrase
+    }
+
+    private fun isPlaintextSqlite(file: File): Boolean {
+      if (!file.exists() || file.length() < SQLITE_PLAINTEXT_HEADER.size) return false
+      val header = ByteArray(SQLITE_PLAINTEXT_HEADER.size)
+      FileInputStream(file).use { input ->
+        if (input.read(header) != header.size) return false
+      }
+      return header.contentEquals(SQLITE_PLAINTEXT_HEADER)
+    }
+
+    /**
+     * Safely migrates a legacy unencrypted wearsignal.db to SQLCipher without losing any
+     * messages, sessions, or identity keys. Preserves PRAGMA user_version so onUpgrade()
+     * does not re-run. If anything fails, the original DB is left untouched.
+     */
+    private fun migratePlaintextIfNeeded(context: Context, passphrase: String) {
+      // swo.35b: upstream's sqlcipher_export/ATTACH recipe, with one hardening —
+      // the target file is PRE-CREATED empty. On the Wear emulator (and possibly
+      // other Android VFS configs) sqlcipher's ATTACH dies with ENOENT trying to
+      // CREATE the file itself, while every other sqlite3 file creation in the
+      // same process succeeds; handing it an existing 0-byte file sidesteps the
+      // probe entirely. Backup + restore-on-failure kept, minus the tmp dance:
+      // export goes straight into $DB_NAME.enc.tmp, verified, then swapped.
+      val dbFile = context.getDatabasePath(DB_NAME)
+      if (!isPlaintextSqlite(dbFile)) return
+      val parent = dbFile.parentFile ?: return
+      val encryptedTmp = File(parent, "$DB_NAME.enc.tmp")
+      val backupFile = File(parent, "$DB_NAME.plain.bak")
+      if (encryptedTmp.exists()) encryptedTmp.delete()
+      Log.i(TAG, "Migrating legacy plaintext wearsignal.db to SQLCipher...")
+      try {
+        dbFile.copyTo(backupFile, overwrite = true)
+        var userVersion = DB_VERSION
+        val plainDb = SQLiteDatabase.openDatabase(
+          dbFile.absolutePath, "", null, SQLiteDatabase.OPEN_READWRITE, null
+        )
+        try {
+          plainDb.rawQuery("PRAGMA user_version", null).use { c ->
+            if (c.moveToFirst()) userVersion = c.getInt(0)
+          }
+          encryptedTmp.createNewFile()
+          val escapedPath = encryptedTmp.absolutePath.replace("'", "''")
+          plainDb.rawExecSQL("ATTACH DATABASE '$escapedPath' AS encrypted KEY '$passphrase'")
+          plainDb.rawExecSQL("SELECT sqlcipher_export('encrypted')")
+          plainDb.rawExecSQL("DETACH DATABASE encrypted")
+        } finally {
+          plainDb.close()
+        }
+        val verifyDb = SQLiteDatabase.openDatabase(
+          encryptedTmp.absolutePath, passphrase, null, SQLiteDatabase.OPEN_READWRITE, null
+        )
+        try {
+          verifyDb.rawExecSQL("PRAGMA user_version = $userVersion")
+          verifyDb.rawQuery("SELECT count(*) FROM sqlite_master", null).use { it.moveToFirst() }
+        } finally {
+          verifyDb.close()
+        }
+        for (suffix in listOf("-journal", "-wal", "-shm")) {
+          File(parent, "$DB_NAME$suffix").delete()
+        }
+        if (!encryptedTmp.renameTo(dbFile)) {
+          throw IllegalStateException("Failed to swap encrypted DB into place")
+        }
+        backupFile.delete()
+        encryptedTmp.delete()
+        Log.i(TAG, "SQLCipher migration complete.")
+      } catch (t: Throwable) {
+        Log.e(TAG, "SQLCipher migration failed — restoring plaintext backup", t)
+        runCatching {
+          dbFile.delete()
+          File(parent, "$DB_NAME-journal").delete()
+          backupFile.copyTo(dbFile, overwrite = true)
+        }
+        encryptedTmp.delete()
+      }
+    }
+
+
+  }
 
   override fun onCreate(db: SQLiteDatabase) {
     createDirectoryTable(db)

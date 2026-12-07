@@ -341,6 +341,56 @@ class AccountStore(context: Context) {
       ?: DEFAULT_DIAL_EMOJIS
     set(value) = prefs.edit { putString("dial_emojis", value.take(6).joinToString(",")) }
 
+  /**
+   * swo.34 (upstream W1): the dial learns. Every reaction the wearer sends bumps a
+   * usage count; an emoji used 3+ times that is NOT on the dial silently takes the
+   * last slot (slot 6, the far one). No dialogs, no settings needed — the watch just
+   * gets friendlier, exactly like Signal's own keyboard learning.
+   */
+  fun learnEmoji(emoji: String) {
+    val trimmed = emoji.trim()
+    if (trimmed.isEmpty()) return
+    val counts = mutableMapOf<String, Int>()
+    prefs.getString("emoji_usage_counts", null)?.split("\n")?.forEach { line ->
+      val parts = line.split("\t")
+      if (parts.size == 2) {
+        val c = parts[1].toIntOrNull()
+        if (parts[0].isNotBlank() && c != null && c > 0) counts[parts[0]] = c
+      }
+    }
+    val n = (counts[trimmed] ?: 0) + 1
+    counts[trimmed] = n
+    prefs.edit {
+      putString(
+        "emoji_usage_counts",
+        counts.entries.sortedByDescending { it.value }.take(32)
+          .joinToString("\n") { "${it.key}\t${it.value}" }
+      )
+    }
+    val dial = dialEmojis.toMutableList()
+    if (n >= 3 && trimmed !in dial) {
+      val top = counts.entries.sortedByDescending { it.value }.map { it.key }
+      val least = dial.filterNot { it in top }.lastOrNull()
+        ?: dial.filter { it in top }.minByOrNull { counts[it] ?: 0 }
+      if (dial.size >= 6 && least != null && least != trimmed) {
+        dial[dial.indexOf(least)] = trimmed
+        dialEmojis = dial
+      }
+    }
+  }
+
+  /** Upstream-parity helper: usage-ranked emojis padded with defaults. */
+  fun topUsedEmojis(limit: Int = 6): List<String> {
+    val used = prefs.getString("emoji_usage_counts", null)?.split("\n")?.mapNotNull { line ->
+      val parts = line.split("\t")
+      if (parts.size == 2 && parts[1].toIntOrNull() != null) parts[0] else null
+    } ?: emptyList()
+    val out = LinkedHashSet<String>()
+    used.forEach { if (out.size < limit) out.add(it) }
+    DEFAULT_FAVORITE_EMOJIS.forEach { if (out.size < limit) out.add(it) }
+    return out.toList().take(limit)
+  }
+
   /** Per-chat notification mute (overrides global notifications for this chat). */
   fun isChatMuted(peer: String): Boolean = prefs.getBoolean("chat_muted_$peer", false)
   fun setChatMuted(peer: String, muted: Boolean) = prefs.edit { putBoolean("chat_muted_$peer", muted) }

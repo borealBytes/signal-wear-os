@@ -295,6 +295,7 @@ fun WearSignalNavHost() {
         scope.launch {
           withContext(Dispatchers.IO) {
             val remove = message.reactions.any { it.mine && it.emoji == emoji }
+            if (!remove) AppDeps.account.learnEmoji(emoji)  // swo.34: dial learns its wearer
             if (!AppDeps.account.demoModeEnabled && AppDeps.account.isLinked) {
               MessageSender.sendReaction(
                 peer = conversation!!.peer,

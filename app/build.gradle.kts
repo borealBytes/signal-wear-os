@@ -26,8 +26,8 @@ android {
     applicationId = "com.wearosignal.app"
     minSdk = 30
     targetSdk = 35
-    versionCode = 50
-    versionName = "0.0.37-swo.33"
+    versionCode = 51
+    versionName = "0.0.38-swo.34"
 
     ndk {
       // armeabi-v7a: Pixel Watch (incl. Pixel Watch 4) runs a 32-bit ARM userspace.
@@ -158,6 +158,9 @@ dependencies {
   implementation(libs.wear.compose.navigation)
   implementation(libs.wear.input)
   implementation(libs.playservices.wearable)
+  implementation(libs.playservices.location)
+  implementation(libs.sqlcipher.android)
+  implementation(libs.androidx.sqlite)
   implementation(libs.zxing.core)
   implementation(libs.work.runtime)
   implementation(libs.wear.tiles)

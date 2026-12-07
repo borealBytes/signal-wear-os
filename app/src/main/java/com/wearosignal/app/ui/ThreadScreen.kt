@@ -28,7 +28,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.mutableFloatStateOf
@@ -407,7 +410,8 @@ fun ThreadScreen(
     pickerFor?.let { message ->
       EmojiPickerGrid(
         onPick = { e -> pickerFor = null; onReact(message, e) },
-        onDismiss = { pickerFor = null }
+        onDismiss = { pickerFor = null },
+        onSendText = onSendEmoji
       )
     }
   }
@@ -979,7 +983,38 @@ private val PICKER_EMOJIS = listOf(
 )
 
 @Composable
-private fun EmojiPickerGrid(onPick: (String) -> Unit, onDismiss: () -> Unit) {
+private fun EmojiPickerGrid(
+  onPick: (String) -> Unit,
+  onDismiss: () -> Unit,
+  onSendText: (String) -> Unit
+) {
+  // swo.34 (upstream W4 ported): one-tap "share location" atop the emoji sheet.
+  // One foreground GPS shot per tap, sent as plain text through the SAME lane as
+  // quick replies — demo mode and paired mode behave alike.
+  val ctx = androidx.compose.ui.platform.LocalContext.current
+  val sheetScope = androidx.compose.runtime.rememberCoroutineScope()
+  var sharing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+  fun sendLocation() {
+    sheetScope.launch {
+      sharing = true
+      val coords = withContext(Dispatchers.IO) {
+        com.wearosignal.app.location.LocationHelper.fetchCurrentCoordinates(ctx)
+      }
+      if (coords != null) {
+        onSendText(com.wearosignal.app.location.LocationHelper.formatLocationMessage(coords.first, coords.second))
+        onDismiss()
+      } else {
+        android.widget.Toast.makeText(ctx, "No location fix yet", android.widget.Toast.LENGTH_SHORT).show()
+      }
+      sharing = false
+    }
+  }
+  val permLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+    androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+  ) { granted ->
+    if (granted) sendLocation()
+    else android.widget.Toast.makeText(ctx, "Location permission denied", android.widget.Toast.LENGTH_SHORT).show()
+  }
   Box(
     modifier = Modifier
       .fillMaxSize()
@@ -998,6 +1033,26 @@ private fun EmojiPickerGrid(onPick: (String) -> Unit, onDismiss: () -> Unit) {
         .clickable(enabled = false) {}
         .padding(top = 10.dp, bottom = 6.dp)
     ) {
+      Row(
+        modifier = Modifier
+          .padding(bottom = 6.dp)
+          .clip(RoundedCornerShape(50))
+          .background(androidx.compose.ui.graphics.Color(0xF21B2536))
+          .border(1.dp, GlassColors.AccentCyan.copy(alpha = 0.35f), RoundedCornerShape(50))
+          .clickable(enabled = !sharing) {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(
+                ctx, android.Manifest.permission.ACCESS_FINE_LOCATION
+              ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) sendLocation() else permLauncher.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+          }
+          .padding(horizontal = 12.dp, vertical = 6.dp)
+      ) {
+        Text(
+          text = if (sharing) "📍 locating…" else "📍 Share location",
+          style = MaterialTheme.typography.caption2,
+          color = GlassColors.Ink
+        )
+      }
       Text(
         text = "React",
         style = MaterialTheme.typography.caption2,

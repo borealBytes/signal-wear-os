@@ -3,6 +3,7 @@ package com.wearosignal.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -190,6 +193,85 @@ fun StatusScreen(
       }
       }
 
+      if (section == SettingsSection.ACCOUNT) {
+        item {
+                  // swo.34 (upstream W3 ported): Safety Numbers verification, one tap per 1:1
+                  // chat — the 60 digits that prove the E2E keys match, rendered big for a wrist.
+                  var safetyPeer by remember { mutableStateOf<String?>(null) }
+                  Box(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .clip(RoundedCornerShape(22.dp))
+                      .background(GlassColors.GlassBottom)
+                      .border(1.dp, GlassColors.RimTop, RoundedCornerShape(22.dp))
+                      .clickable { safetyPeer = "" }
+                      .padding(horizontal = 16.dp, vertical = 12.dp)
+                  ) {
+                    Column {
+                      Text("Safety numbers", style = MaterialTheme.typography.title3, color = GlassColors.Ink)
+                      Text("verify encryption per chat", style = MaterialTheme.typography.caption3, color = GlassColors.InkMuted)
+                    }
+                  }
+                  if (safetyPeer != null) {
+                    val chats = AppDeps.messages.conversations().filter { !it.isGroup }
+                    if (safetyPeer == "") {
+                      Dialog(onDismissRequest = { safetyPeer = null }) {
+                        Column(
+                          modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xF0050709))
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 26.dp, bottom = 34.dp),
+                          horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                          Text("Which chat?", style = MaterialTheme.typography.title3, color = GlassColors.Ink)
+                          chats.forEach { c ->
+                            Box(
+                              modifier = Modifier
+                                .padding(top = 8.dp)
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(GlassColors.GlassBottom)
+                                .clickable { safetyPeer = c.peer }
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                            ) { Text(c.title, style = MaterialTheme.typography.body2, color = GlassColors.Ink) }
+                          }
+                          if (chats.isEmpty()) Text("No 1:1 chats yet", style = MaterialTheme.typography.body2, color = GlassColors.InkMuted)
+                        }
+                      }
+                    } else {
+                      val digits = remember(safetyPeer) {
+                        com.wearosignal.app.crypto.SafetyNumberHelper.computeFormattedSafetyNumber(safetyPeer!!)
+                      }
+                      Dialog(onDismissRequest = { safetyPeer = null }) {
+                        Column(
+                          modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xF0050709))
+                            .padding(top = 26.dp, bottom = 34.dp),
+                          horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                          Text(chats.firstOrNull { it.peer == safetyPeer }?.title ?: "Chat",
+                            style = MaterialTheme.typography.title3, color = GlassColors.Ink)
+                          if (digits == null) {
+                            Text("Keys not exchanged yet — message each other first.",
+                              style = MaterialTheme.typography.body2, color = GlassColors.InkMuted,
+                              textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                          } else {
+                            digits.forEach { row ->
+                              Text(row, style = MaterialTheme.typography.title3, color = GlassColors.Ink,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                modifier = Modifier.padding(top = 6.dp))
+                            }
+                            Text("Match these with their device.", style = MaterialTheme.typography.caption3,
+                              color = GlassColors.InkMuted, modifier = Modifier.padding(top = 8.dp))
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+        }
       if (section == SettingsSection.DELIVERY) {
       item {
         GlassToggleCard(
