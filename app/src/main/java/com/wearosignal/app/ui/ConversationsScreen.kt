@@ -417,18 +417,18 @@ fun ConversationsScreen(
           }
         }
         Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
-          // center: chat initial — tap here (or off-planet) = done
-          Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-              .size(26.dp)
-              .clip(CircleShape)
-              .background(GlassColors.GlassTop)
-              .border(2.dp, GlassColors.AccentCyan.copy(alpha = 0.8f), CircleShape)
-          ) {
-            Text(target.title.trim().take(1).uppercase(),
-              style = MaterialTheme.typography.title3, color = GlassColors.Ink)
-          }
+          // swo.37b (owner: "the center icon should be the same as the circle with
+          // the name... if it's an icon, it should be the icon image; if it's just
+          // the letter, it should be the letter with the same color background as
+          // on the person... or a bigger button size in the middle"): the ring's
+          // heart IS the chat's avatar — the cached profile photo when the contact
+          // has one, else their letter tile in their own avatar color — rendered
+          // by the same Avatar() the rows use, promoted to 44dp.
+          Avatar(
+            name = target.title, colorKey = target.peer, avatarKey = target.peer,
+            size = 44.dp,
+            modifier = Modifier.border(2.dp, GlassColors.AccentCyan.copy(alpha = 0.8f), CircleShape)
+          )
           val phase = if (ringDragging) dragPhase else snapAnim.value
           val pointerDeg = ringRel?.let { angOf(it) }
           centersRel(62.dp.value, phase).forEach { (id, at) ->

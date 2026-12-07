@@ -26,8 +26,8 @@ android {
     applicationId = "com.wearosignal.app"
     minSdk = 30
     targetSdk = 35
-    versionCode = 54
-    versionName = "0.0.41-swo.37"
+    versionCode = 55
+    versionName = "0.0.42-swo.37b"
 
     ndk {
       // armeabi-v7a: Pixel Watch (incl. Pixel Watch 4) runs a 32-bit ARM userspace.
