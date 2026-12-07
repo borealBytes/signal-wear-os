@@ -116,6 +116,10 @@ fun ConversationsScreen(
     ) {
       ScalingLazyColumn(
       state = listState,
+      // swo.36: round-safe scroll insets — edge rows clear the circular chord (owner:
+      // 'make sure we don't have that overlapping text'); the first/last rows used to
+      // sit on the extreme chords where the day header / timestamps clipped.
+      contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 30.dp, bottom = 46.dp, start = 16.dp, end = 16.dp),
       modifier = Modifier
         .focusRequester(rotFocus).focusable().rotaryScrollable(rotaryBehavior, rotFocus, false)
     ) {
@@ -178,7 +182,7 @@ fun ConversationsScreen(
           val isSelfRow = conversation.peer == com.wearosignal.app.AppDeps.account.aci?.toString()
           Column(
             modifier = Modifier
-              .fillMaxWidth()
+              .fillMaxWidth(0.94f)
               .padding(vertical = 3.dp)
               .liquidGlassSurface(shape = RoundedCornerShape(22.dp), pinned = isPinned)
               .combinedClickable(

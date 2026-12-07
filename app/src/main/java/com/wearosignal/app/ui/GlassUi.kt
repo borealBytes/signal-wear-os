@@ -149,7 +149,7 @@ fun GlassToggleCard(
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
     modifier = Modifier
-      .fillMaxWidth()
+      .fillMaxWidth(0.94f)
       .padding(vertical = 3.dp)
       .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
       .clickable { onCheckedChange(!checked) }

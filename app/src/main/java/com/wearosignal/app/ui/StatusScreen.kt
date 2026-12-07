@@ -99,7 +99,7 @@ fun StatusScreen(
   ) {
     ScalingLazyColumn(
       state = listState,
-      contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 26.dp, bottom = 34.dp)
+      contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 26.dp, bottom = 34.dp, start = 16.dp, end = 16.dp)
     ) {
       item {
         Column(
@@ -164,7 +164,7 @@ fun StatusScreen(
             SettingsSection.entries.forEach { s ->
               Column(
                 modifier = Modifier
-                  .fillMaxWidth()
+                  .fillMaxWidth(0.94f)
                   .padding(vertical = 3.dp)
                   .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
                   .clickable { section = s }
@@ -364,7 +364,7 @@ fun StatusScreen(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(8.dp),
               modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxWidth(0.94f)
                 .clip(RoundedCornerShape(14.dp))
                 .background(if (selected) sw.PinnedGlassTop else sw.GlassBottom)
                 .border(1.dp, if (selected) sw.AccentCyan else sw.RimTop, RoundedCornerShape(14.dp))
@@ -488,14 +488,14 @@ fun StatusScreen(
       }
       }
 
-      if (section == SettingsSection.APPEAR) {
+      if (section == SettingsSection.THEME) {
       // ── Reaction dial (fork section, owner 2026-12-02: "in the settings you should be
       // able to set which emojis are built into the planets") ────────────────────────────
       item {
         val pool = (AccountStore.DEFAULT_DIAL_EMOJIS + AccountStore.DEFAULT_FAVORITE_EMOJIS).distinct()
         Column(
           modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth(0.94f)
             .padding(vertical = 3.dp)
             .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -522,10 +522,10 @@ fun StatusScreen(
                 modifier = Modifier
                   .size(38.dp)
                   .clip(CircleShape)
-                  .background(if (i == editingSlot) Color(0xFF1E2A44) else Color(0x33FFFFFF), CircleShape)
+                  .background(if (i == editingSlot) GlassColors.PinnedGlassTop else GlassColors.RimTop, CircleShape)
                   .border(
                     if (i == editingSlot) 2.dp else 1.dp,
-                    if (i == editingSlot) GlassColors.AccentCyan else Color(0x33FFFFFF), CircleShape
+                    if (i == editingSlot) GlassColors.AccentCyan else GlassColors.RimTop, CircleShape
                   )
                   .clickable { editingSlot = i }
               ) { Text(text = e, fontSize = 18.sp) }
@@ -540,7 +540,7 @@ fun StatusScreen(
                   modifier = Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(if (e == pool.getOrNull(editingSlot ?: -1)) Color(0x337A9CC6) else Color(0x22FFFFFF))
+                    .background(if (e == pool.getOrNull(editingSlot ?: -1)) GlassColors.AccentGlow.copy(alpha = 0.45f) else GlassColors.RimBottom)
                     .clickable {
                       val slot = editingSlot ?: 0
                       dialSlots[slot] = e
@@ -568,13 +568,13 @@ fun StatusScreen(
       }
       }
 
-      if (section == SettingsSection.APPEAR) {
+      if (section == SettingsSection.THEME) {
       // ── Main button (fork section, orb-redesign) ─────────────────────────────
       item {
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
           modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth(0.94f)
             .padding(vertical = 3.dp)
             .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -603,7 +603,7 @@ fun StatusScreen(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(38.dp).liquidBlueGlowCircle()
               ) {
-                Icon(painterResource(R.drawable.ic_settings), null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(painterResource(R.drawable.ic_settings), null, tint = GlassColors.Ink, modifier = Modifier.size(18.dp))
               }
             }
             MainButtonPreview(
@@ -618,7 +618,7 @@ fun StatusScreen(
       }
       }
 
-      if (section == SettingsSection.APPEAR) {
+      if (section == SettingsSection.THEME) {
             // Orb position row (fork addition): where the single orb floats on the home pair.
       item {
         Text(
@@ -646,14 +646,14 @@ fun StatusScreen(
                   .size(44.dp)
                   .clip(CircleShape)
                   .background(Color(0xFF10161F))
-                  .border(1.dp, if (mainPosition == value) GlassColors.AccentCyan else Color(0x33FFFFFF), CircleShape)
+                  .border(1.dp, if (mainPosition == value) GlassColors.AccentCyan else GlassColors.RimTop, CircleShape)
               ) {
                 Text(
                   text = stringResource(labelRes),
                   style = MaterialTheme.typography.caption3,
                   maxLines = 1,
                   softWrap = false,
-                  color = if (mainPosition == value) GlassColors.AccentCyan else Color.White
+                  color = if (mainPosition == value) GlassColors.AccentCyan else GlassColors.Ink
                 )
               }
             }
@@ -669,7 +669,7 @@ fun StatusScreen(
       }
       }
 
-      if (section == SettingsSection.APPEAR) {
+      if (section == SettingsSection.THEME) {
       // ── Text zoom rescue (the Wear Kit's Settings read-out + reset; pinched yourself
       // illegible? double-tap anywhere, or reset here) ──────────────────────────────────
       item {
@@ -731,12 +731,12 @@ fun StatusScreen(
                     .size(34.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF10161F))
-                    .border(1.dp, if (previewLines == n) GlassColors.AccentCyan else Color(0x33FFFFFF), CircleShape)
+                    .border(1.dp, if (previewLines == n) GlassColors.AccentCyan else GlassColors.RimTop, CircleShape)
                 ) {
                   Text(
                     text = n.toString(),
                     style = MaterialTheme.typography.caption2,
-                    color = if (previewLines == n) GlassColors.AccentCyan else Color.White
+                    color = if (previewLines == n) GlassColors.AccentCyan else GlassColors.Ink
                   )
                 }
               }
@@ -752,7 +752,7 @@ fun StatusScreen(
         Column(
           horizontalAlignment = Alignment.CenterHorizontally,
           modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxWidth(0.94f)
             .padding(vertical = 3.dp)
             .liquidGlassSurface(shape = RoundedCornerShape(24.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -784,14 +784,14 @@ fun StatusScreen(
                     .size(44.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF10161F))
-                    .border(1.dp, if (notifPreview == value) GlassColors.AccentCyan else Color(0x33FFFFFF), CircleShape)
+                    .border(1.dp, if (notifPreview == value) GlassColors.AccentCyan else GlassColors.RimTop, CircleShape)
                 ) {
                   Text(
                     text = stringResource(labelRes),
                     style = MaterialTheme.typography.caption3,
                     maxLines = 1,
                     softWrap = false,
-                    color = if (notifPreview == value) GlassColors.AccentCyan else Color.White
+                    color = if (notifPreview == value) GlassColors.AccentCyan else GlassColors.Ink
                   )
                 }
               }
@@ -866,7 +866,7 @@ fun StatusScreen(
               if (confirmClearChats) R.string.status_clear_chats_confirm else R.string.status_clear_chats
             ),
             style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
-            color = if (confirmClearChats) Color(0xFFFF8A80) else Color.White,
+            color = if (confirmClearChats) Color(0xFFFF8A80) else GlassColors.Ink,
             textAlign = TextAlign.Center
           )
           Text(
@@ -913,7 +913,7 @@ fun StatusScreen(
             Icon(
               painter = painterResource(R.drawable.ic_logout),
               contentDescription = stringResource(R.string.status_unlink),
-              tint = Color.White,
+              tint = GlassColors.Ink,
               modifier = Modifier.size(22.dp)
             )
           }
@@ -985,10 +985,10 @@ private fun PinCard() {
   var error by remember { mutableStateOf<String?>(null) }
   Column(
     modifier = Modifier
-      .fillMaxWidth()
-      .clip(RoundedCornerShape(14.dp))
-      .background(Color(0xE6141A24))
-      .padding(10.dp)
+      .fillMaxWidth(0.94f)
+      .clip(RoundedCornerShape(18.dp))
+      .background(GlassColors.PinnedGlassTop)
+      .padding(horizontal = 16.dp, vertical = 12.dp)
   ) {
     Text(
       text = stringResource(R.string.conversations_settings) + " \u00b7 App lock",
@@ -1087,10 +1087,10 @@ private fun StorageCard() {
   fun bucketBar(label: String, used: Long, capMb: Int) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(text = label, style = MaterialTheme.typography.body2, color = GlassColors.Ink)
+        Text(text = label, style = MaterialTheme.typography.caption1, color = GlassColors.Ink, maxLines = 1, modifier = Modifier.weight(1f))
         Text(
           text = fmt(used) + " / " + capMb + " MB",
-          style = MaterialTheme.typography.body2,
+          style = MaterialTheme.typography.caption1,
           color = GlassColors.TextSecondary
         )
       }
@@ -1099,7 +1099,7 @@ private fun StorageCard() {
           .fillMaxWidth()
           .height(6.dp)
           .clip(RoundedCornerShape(3.dp))
-          .background(Color(0x33FFFFFF))
+          .background(GlassColors.RimTop)
       ) {
         Box(
           modifier = Modifier
@@ -1118,22 +1118,24 @@ private fun StorageCard() {
       horizontalArrangement = Arrangement.SpaceBetween,
       modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
     ) {
-      Text(text = title, style = MaterialTheme.typography.body2, color = GlassColors.Ink)
+      Text(text = title, style = MaterialTheme.typography.caption1, color = GlassColors.Ink, maxLines = 2, modifier = Modifier.weight(1f))
       Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
           contentAlignment = Alignment.Center,
-          modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1A1D22))
+          modifier = Modifier.size(36.dp).clip(CircleShape).background(GlassColors.BubbleIncoming)
+            .border(1.dp, GlassColors.RimTop, CircleShape)
             .clickable { val v = (value - 10).coerceIn(10, 2000); onChange(v); apply { } }
         ) { Text("\u2212", color = GlassColors.Ink, style = MaterialTheme.typography.title3) }
         Text(
           text = " $value MB ",
-          style = MaterialTheme.typography.body2,
+          style = MaterialTheme.typography.caption1,
           color = GlassColors.AccentCyan,
           modifier = Modifier.padding(horizontal = 4.dp)
         )
         Box(
           contentAlignment = Alignment.Center,
-          modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0xFF1A1D22))
+          modifier = Modifier.size(36.dp).clip(CircleShape).background(GlassColors.BubbleIncoming)
+            .border(1.dp, GlassColors.RimTop, CircleShape)
             .clickable { val v = (value + 10).coerceIn(10, 2000); onChange(v); apply { } }
         ) { Text("+", color = GlassColors.Ink, style = MaterialTheme.typography.title3) }
       }
@@ -1141,10 +1143,10 @@ private fun StorageCard() {
   }
   Column(
     modifier = Modifier
-      .fillMaxWidth()
-      .clip(RoundedCornerShape(14.dp))
-      .background(Color(0xE6141A24))
-      .padding(10.dp)
+      .fillMaxWidth(0.94f)
+      .clip(RoundedCornerShape(18.dp))
+      .background(GlassColors.PinnedGlassTop)
+      .padding(horizontal = 16.dp, vertical = 12.dp)
   ) {
     Text(
       text = stringResource(R.string.conversations_settings) + " \u00b7 Storage",
@@ -1184,8 +1186,7 @@ private fun StorageCard() {
 enum class SettingsSection(val title: String, val sub: String) {
   DELIVERY("Delivery", "polling, instant receive, receipts"),
   NOTIF("Notifications", "preview style and lines"),
-  APPEAR("Appearance", "orb, dial, text zoom"),
-  THEME("Theme", "styles, accents"),
+  THEME("Theme", "styles, accents, orb, dial, zoom"),
   PRIVACY("Privacy", "app lock, screenshots, chats"),
   STORAGE("Storage", "media cache budgets"),
   ACCOUNT("Account", "unlink, version")
