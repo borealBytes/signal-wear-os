@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Shared capture helpers (extracted from playbook.sh so ad-hoc scripts can source them).
-P="${P:-$(pwd)/stills}"; mkdir -p "$P"
+P="${P:-$(pwd)}"; mkdir -p "$P/stills"
 A="${A:-adb -s emulator-5554}"
 s(){ sleep 1.4; }
 wake(){ $A shell input keyevent KEYCODE_WAKEUP; $A shell svc power stayon true; }
 cap(){ wake; $A exec-out screencap -p > "$P/stills/$1.png"; }
-dump(){ $A shell uiautomator dump /sdcard/n.xml >/dev/null 2>&1; $A pull /sdcard/n.xml /tmp/n.xml >/dev/null 2>&1
+dump(){ for _t in 1 2 3; do   # retry: cold-resume animation yields a <10KB blind tree
+  $A shell uiautomator dump /sdcard/n.xml >/dev/null 2>&1; $A pull /sdcard/n.xml /tmp/n.xml >/dev/null 2>&1
+  SZ=$(wc -c </tmp/n.xml 2>/dev/null || echo 0); [ "$SZ" -gt 10000 ] && break; sleep 1.2; done
   python3 - <<'EOF'
 import html,re
 d=open('/tmp/n.xml',encoding='utf-8').read()
