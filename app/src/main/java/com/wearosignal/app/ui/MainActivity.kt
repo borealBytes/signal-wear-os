@@ -63,9 +63,9 @@ class MainActivity : ComponentActivity() {
       // Reading revision + uiMode + pref here means any theme flip recomposes and
       // repaints the whole app from the new scheme.
       val scheme = androidx.compose.runtime.remember(
-        AppDeps.account.themeMode, SwoThemeState.revision.intValue,
+        AppDeps.account.themeMode, AppDeps.account.themeAccent, SwoThemeState.revision.intValue,
         resources.configuration.uiMode
-      ) { schemeFor(SwoThemeMode.fromId(AppDeps.account.themeMode), resources.configuration.uiMode) }
+      ) { schemeWithAccent(schemeFor(SwoThemeMode.fromId(AppDeps.account.themeMode), resources.configuration.uiMode), AppDeps.account.themeAccent) }
       GlassColors.applyTheme(scheme)
       MaterialTheme(colors = scheme.wearColors()) {
         var unlockedNow by androidx.compose.runtime.remember {

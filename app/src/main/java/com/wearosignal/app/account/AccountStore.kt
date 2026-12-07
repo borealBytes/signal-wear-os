@@ -115,6 +115,11 @@ class AccountStore(context: Context) {
     get() = prefs.getString("theme_mode", "midnight") ?: "midnight"
     set(value) = prefs.edit { putString("theme_mode", value) }
 
+  /** swo.35: accent override id — 'cyan' (default) = no change. */
+  var themeAccent: String
+    get() = prefs.getString("theme_accent", "cyan") ?: "cyan"
+    set(value) = prefs.edit { putString("theme_accent", value) }
+
   /** swo.28: opt-in instant push receive (persistent websocket). Off = poll only. */
   var receivePushEnabled: Boolean
     get() = prefs.getBoolean("receive_push_enabled", false)

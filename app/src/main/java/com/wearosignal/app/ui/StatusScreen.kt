@@ -340,6 +340,96 @@ fun StatusScreen(
       }
       }
 
+      if (section == SettingsSection.THEME) {
+      // swo.35 (owner: "themes should be on a separate screen ... lots more options,
+      // colors, all that sort of stuff that applies globally"): a dedicated page —
+      // every scheme as a card with a live swatch, plus accent overrides that
+      // recolour the glow/rim/selection of any scheme.
+      item {
+        val uiMode = androidx.compose.ui.platform.LocalContext.current.resources.configuration.uiMode
+        Text(
+          text = "Theme",
+          style = MaterialTheme.typography.caption3,
+          color = GlassColors.TextSecondary,
+          modifier = Modifier.padding(top = 8.dp)
+        )
+        Column(
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+          modifier = Modifier.padding(top = 4.dp)
+        ) {
+          ALL_THEMES.forEach { (mode, label) ->
+            val selected = account.themeMode == mode.id
+            val sw = schemeWithAccent(schemeFor(mode, uiMode), account.themeAccent)
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (selected) sw.PinnedGlassTop else sw.GlassBottom)
+                .border(1.dp, if (selected) sw.AccentCyan else sw.RimTop, RoundedCornerShape(14.dp))
+                .clickable {
+                  account.themeMode = mode.id
+                  GlassColors.applyTheme(schemeWithAccent(schemeFor(mode, uiMode), account.themeAccent))
+                  SwoThemeState.refresh()
+                }
+                .padding(horizontal = 10.dp, vertical = 7.dp)
+            ) {
+              Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                listOf(sw.GlassTop, sw.AccentCyan, sw.Ink).forEach { c ->
+                  Box(
+                    modifier = Modifier
+                      .size(9.dp)
+                      .clip(CircleShape)
+                      .background(c)
+                      .border(1.dp, sw.RimTop, CircleShape)
+                  )
+                }
+              }
+              Text(
+                text = label,
+                style = MaterialTheme.typography.caption1.copy(fontWeight = FontWeight.Bold),
+                color = if (selected) sw.AccentCyan else sw.Ink,
+                modifier = Modifier.weight(1f)
+              )
+              if (selected) Text("✓", style = MaterialTheme.typography.caption1, color = sw.AccentCyan)
+            }
+          }
+        }
+        Text(
+          text = "Accent",
+          style = MaterialTheme.typography.caption3,
+          color = GlassColors.TextSecondary,
+          modifier = Modifier.padding(top = 10.dp)
+        )
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+          modifier = Modifier.padding(top = 4.dp)
+        ) {
+          SwoAccent.entries.forEach { ac ->
+            val sel = account.themeAccent == ac.id
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(ac.blue)
+                .border(if (sel) 2.dp else 1.dp, if (sel) GlassColors.Ink else GlassColors.RimTop, CircleShape)
+                .clickable {
+                  account.themeAccent = ac.id
+                  GlassColors.applyTheme(
+                    schemeWithAccent(schemeFor(SwoThemeMode.fromId(account.themeMode), uiMode), ac.id)
+                  )
+                  SwoThemeState.refresh()
+                }
+            ) {
+              if (sel) Text("✓", style = MaterialTheme.typography.caption1, color = Color.White)
+            }
+          }
+        }
+      }
+      }
+
       if (section == SettingsSection.DELIVERY) {
       item {
         GlassToggleCard(
@@ -529,50 +619,7 @@ fun StatusScreen(
       }
 
       if (section == SettingsSection.APPEAR) {
-      // swo.33 (owner: "i want more than just light and dark"): theme picker chips.
-      // Picking one rewrites the live GlassColors palette (MainActivity root) and
-      // bumps SwoThemeState.revision so every visible screen repaints instantly.
-      item {
-        val uiMode = androidx.compose.ui.platform.LocalContext.current.resources.configuration.uiMode
-        Text(
-          text = "Theme",
-          style = MaterialTheme.typography.caption3,
-          color = GlassColors.TextSecondary,
-          modifier = Modifier.padding(top = 8.dp)
-        )
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-          modifier = Modifier.padding(top = 4.dp)
-        ) {
-          listOf(
-            SwoThemeMode.Midnight to "Midnight",
-            SwoThemeMode.Daylight to "Daylight",
-            SwoThemeMode.AmoLED to "AMOLED",
-            SwoThemeMode.Auto to "Auto"
-          ).forEach { (mode, label) ->
-            val selected = account.themeMode == mode.id
-            Box(
-                modifier = Modifier
-                  .clip(RoundedCornerShape(50))
-                  .background(if (selected) GlassColors.PinnedGlassTop else GlassColors.GlassBottom)
-                  .border(1.dp, if (selected) GlassColors.AccentCyan else GlassColors.RimTop, RoundedCornerShape(50))
-                  .clickable {
-                    account.themeMode = mode.id
-                    GlassColors.applyTheme(schemeFor(mode, uiMode))
-                    SwoThemeState.refresh()
-                  }
-                  .padding(horizontal = 9.dp, vertical = 5.dp)
-            ) {
-              Text(
-                text = label,
-                style = MaterialTheme.typography.caption3,
-                color = if (selected) GlassColors.AccentCyan else GlassColors.TextSecondary
-              )
-            }
-          }
-        }
-      }
-      // Orb position row (fork addition): where the single orb floats on the home pair.
+            // Orb position row (fork addition): where the single orb floats on the home pair.
       item {
         Text(
           text = stringResource(R.string.main_button_position),
@@ -1138,6 +1185,7 @@ enum class SettingsSection(val title: String, val sub: String) {
   DELIVERY("Delivery", "polling, instant receive, receipts"),
   NOTIF("Notifications", "preview style and lines"),
   APPEAR("Appearance", "orb, dial, text zoom"),
+  THEME("Theme", "styles, accents"),
   PRIVACY("Privacy", "app lock, screenshots, chats"),
   STORAGE("Storage", "media cache budgets"),
   ACCOUNT("Account", "unlink, version")

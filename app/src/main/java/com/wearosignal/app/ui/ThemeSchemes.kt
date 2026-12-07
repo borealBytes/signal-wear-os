@@ -18,11 +18,12 @@ import java.util.Calendar
  * - AUTO      — follows the system dark-mode setting (Wear day/night), midnight fallback
  */
 enum class SwoThemeMode(val id: String) {
-  Midnight("midnight"), Daylight("daylight"), AmoLED("amoled"), Auto("auto");
+  Midnight("midnight"), Daylight("daylight"), AmoLED("amoled"), Nocturne("nocturne"),
+  Forest("forest"), Ember("ember"), Slate("slate"), Auto("auto");
   companion object { fun fromId(id: String?): SwoThemeMode = entries.firstOrNull { it.id == id } ?: Midnight }
 }
 
-class Scheme(
+data class Scheme(
   val AccentCyan: Color,
   val AccentBlue: Color,
   val AccentDeepBlue: Color,
@@ -121,10 +122,21 @@ val AmoLEDscheme = Scheme(
   Ink = Color(0xFFE6EBF5), InkMuted = Color(0xFFD6E0F5), IsLight = false,
 )
 
+val ALL_THEMES = listOf(
+  SwoThemeMode.Midnight to "Midnight", SwoThemeMode.Daylight to "Daylight",
+  SwoThemeMode.AmoLED to "AMOLED", SwoThemeMode.Nocturne to "Nocturne",
+  SwoThemeMode.Forest to "Forest", SwoThemeMode.Ember to "Ember",
+  SwoThemeMode.Slate to "Slate", SwoThemeMode.Auto to "Auto"
+)
+
 fun schemeFor(mode: SwoThemeMode, uiNightMode: Int): Scheme = when (mode) {
   SwoThemeMode.Midnight -> MidnightScheme
   SwoThemeMode.Daylight -> DaylightScheme
   SwoThemeMode.AmoLED -> AmoLEDscheme
+  SwoThemeMode.Nocturne -> NocturneScheme
+  SwoThemeMode.Forest -> ForestScheme
+  SwoThemeMode.Ember -> EmberScheme
+  SwoThemeMode.Slate -> SlateScheme
   SwoThemeMode.Auto ->
     // Follow the system day/night setting where the watch exposes it; otherwise fall
     // back to a simple astronomical heuristic (light 07:00–19:00).
@@ -136,4 +148,50 @@ fun schemeFor(mode: SwoThemeMode, uiNightMode: Int): Scheme = when (mode) {
         if (h in 7..18) DaylightScheme else MidnightScheme
       }
     }
+}
+
+/** swo.35: extra dark families (owner: "more selectable themes, colors, all that
+ *  sort of stuff that applies globally"). Glass tints move; structure stays. */
+val NocturneScheme = MidnightScheme.copy(
+  GlassTop = Color(0xD9221C38), GlassBottom = Color(0xB8150F26),
+  PinnedGlassTop = Color(0xE02A2148), PinnedGlassBottom = Color(0xC2181230),
+  BubbleOutgoing = Color(0xFF2A2150), WindowTop = Color(0xFF160F2B),
+  Stamp = Color(0xFF9C8CD6), Ink = Color(0xFFEFEAF9), InkMuted = Color(0xFFDDD6F5),
+)
+val ForestScheme = MidnightScheme.copy(
+  GlassTop = Color(0xD914281E), GlassBottom = Color(0xB80B1711),
+  PinnedGlassTop = Color(0xE0183026), PinnedGlassBottom = Color(0xC20E1B15),
+  BubbleOutgoing = Color(0xFF17352A), WindowTop = Color(0xFF0C1F16),
+  Stamp = Color(0xFF7FBFA0), Ink = Color(0xFFEAF7F0), InkMuted = Color(0xFFD6EFE2),
+)
+val EmberScheme = MidnightScheme.copy(
+  GlassTop = Color(0xD92A1E16), GlassBottom = Color(0xB81A110B),
+  PinnedGlassTop = Color(0xE034251A), PinnedGlassBottom = Color(0xC21F150E),
+  BubbleOutgoing = Color(0xFF38261A), WindowTop = Color(0xFF211208),
+  Stamp = Color(0xFFC79A7A), Ink = Color(0xFFFBF1E8), InkMuted = Color(0xFFF5E7DA),
+)
+val SlateScheme = MidnightScheme.copy(
+  GlassTop = Color(0xD91E2228), GlassBottom = Color(0xB812151A),
+  PinnedGlassTop = Color(0xE0242930), PinnedGlassBottom = Color(0xC2171A1F),
+  BubbleOutgoing = Color(0xFF272D36), WindowTop = Color(0xFF14171B),
+  Stamp = Color(0xFF9AA6B8), Ink = Color(0xFFF0F3F8), InkMuted = Color(0xFFE0E6EF),
+)
+
+/** swo.35: accent overrides — recolour the glow/rim/selection triplet of ANY theme.
+ *  Cyan is the historical default and returns the scheme untouched. */
+enum class SwoAccent(val id: String, val label: String, val cyan: Color, val blue: Color, val deep: Color, val glow: Color) {
+  Cyan("cyan", "Cyan", Color(0xFF38BDF8), Color(0xFF0EA5E9), Color(0xFF0369A1), Color(0xFF0284C7)),
+  Violet("violet", "Violet", Color(0xFFA78BFA), Color(0xFF7C3AED), Color(0xFF5B21B6), Color(0xFF6D28D9)),
+  Emerald("emerald", "Emerald", Color(0xFF34D399), Color(0xFF10B981), Color(0xFF047857), Color(0xFF059669)),
+  Amber("amber", "Amber", Color(0xFFFBBF24), Color(0xFFF59E0B), Color(0xFFB45309), Color(0xFFD97706)),
+  Rose("rose", "Rose", Color(0xFFF472B6), Color(0xFFEC4899), Color(0xFF9D174D), Color(0xFFDB2777)),
+  Steel("steel", "Steel", Color(0xFF94A3B8), Color(0xFF64748B), Color(0xFF334155), Color(0xFF475569)),
+  ;
+  companion object { fun fromId(id: String?): SwoAccent = entries.firstOrNull { it.id == id } ?: Cyan }
+}
+
+fun schemeWithAccent(base: Scheme, accentId: String): Scheme {
+  val a = SwoAccent.fromId(accentId)
+  return if (a == SwoAccent.Cyan) base
+    else base.copy(AccentCyan = a.cyan, AccentBlue = a.blue, AccentDeepBlue = a.deep, AccentGlow = a.glow)
 }
