@@ -11,6 +11,13 @@ import kotlin.math.hypot
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.offset
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -52,6 +59,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.Chip
 import androidx.wear.compose.material.ChipDefaults
@@ -286,13 +294,35 @@ fun ConversationsScreen(
       // path, exactly like the dial — planets carry no separate clickables.
       // Seat map: 📞 top (1:1 only), 📌 right when a call seat exists else TOP, 🗑 bottom
       // (destructive keeps the bottom seat), ℹ️ left. No two planets ever share a seat.
-      val seats: List<Triple<String, Offset, String>> = buildList {
-        if (canCall) add(Triple("call", Offset(0f, -44f), "📞"))
-        add(Triple("pin", Offset(if (canCall) 44f else 0f, if (canCall) 0f else -44f), "📌"))
-        add(Triple("trash", Offset(0f, 44f), if (confirmDelete) "❗" else "🗑"))
-        add(Triple("info", Offset(-44f, 0f), "ℹ️"))
+      // swo.37 (owner: "the planets on the user page... need to work just like the
+      // planets on the chat screen do for the emojis, in terms of scrolling and
+      // getting bigger. Right now, they all stay tiny and in a static location"):
+      // the flat cross becomes the same ACTION RING as the reaction dial — 62dp
+      // ring, drag spins the ring under the finger (release SNAPS to slot
+      // alignment), the planet nearest the pointer swells on the dial's exact
+      // angular-proximity law (1.35x at the finger -> 0.55x opposite), the cyan
+      // follower rides the finger, and a tap fires the planet under it. Same
+      // commit model as the chat dial; planets carry no separate clickables.
+      val ids: List<String> = buildList {
+        if (canCall) add("call")
+        add("pin"); add("trash"); add("info")
       }
-      var crossFocus by remember { mutableStateOf<Offset?>(null) }   // finger, dp from center
+      val glyphs = mapOf(
+        "call" to "\ud83d\udcde",
+        "pin" to "\ud83d\udccc",
+        "trash" to if (confirmDelete) "\u2757" else "\ud83d\uddd1",
+        "info" to "\u2139\ufe0f"
+      )
+      val ringColors = mapOf(
+        "call" to Pair(Color(0xFF143024), Color(0x6666E0A8)),
+        "trash" to Pair(
+          if (confirmDelete) Color(0xFFD32F2F) else Color(0xE62A1A24),
+          if (confirmDelete) Color(0xFFFF8A80) else Color(0x33FFFFFF)),
+        "pin" to Pair(
+          if (isPinned) Color(0xFF1E2A44) else Color(0xE6141A24),
+          if (isPinned) GlassColors.AccentCyan else Color(0x33FFFFFF)),
+        "info" to Pair(Color(0xE6141A24), Color(0x33FFFFFF))
+      )
       val fire: (String) -> Unit = { id ->
         when (id) {
           "call" -> { selectedForMenu = null; onCall(target) }
@@ -304,29 +334,67 @@ fun ConversationsScreen(
           else -> selectedForMenu = null
         }
       }
+      val ringStep = 360f / ids.size
+      // ring rotation: drags write dragPhase directly; release hands it to an
+      // Animatable that eases to the nearest slot alignment (the dial's snap law).
+      val snapAnim = remember { androidx.compose.animation.core.Animatable(0f) }
+      val ringScope = rememberCoroutineScope()
+      var ringHover by remember { mutableStateOf<String?>(null) }
+      var ringDragging by remember { mutableStateOf(false) }
+      var dragPhase by remember { mutableFloatStateOf(0f) }
+      var ringRel by remember { mutableStateOf<Offset?>(null) }   // pointer, px from screen center
+      fun angOf(o: Offset): Float =
+        Math.toDegrees(Math.atan2(o.y.toDouble(), o.x.toDouble())).toFloat()
+      fun centersRel(rPx: Float, phase: Float): List<Pair<String, Offset>> =
+        ids.mapIndexed { i, id ->
+          val a = Math.toRadians((-90.0 + phase + i * ringStep)).toFloat()
+          id to Offset(rPx * cos(a), rPx * sin(a))
+        }
       Box(
         modifier = Modifier
           .fillMaxSize()
           .background(Color(0xEE050810))
-          .pointerInput(target) {
+          .pointerInput(target, ids, confirmDelete) {
             awaitEachGesture {
               val down = awaitFirstDown(requireUnconsumed = false)
-              fun rel(p: Offset) = Offset((p.x - size.width / 2f) / density,
-                                         (p.y - size.height / 2f) / density)
-              crossFocus = rel(down.position)
+              val cx = size.width / 2f; val cy = size.height / 2f
+              val rPx = 62f * density
+              fun rel(pt: Offset) = Offset(pt.x - cx, pt.y - cy)
+              val ang0 = angOf(rel(down.position))
+              val phase0 = if (ringDragging) dragPhase else snapAnim.value
+              var moved = false
+              fun aim(pt: Offset) {
+                val r = rel(pt)
+                ringRel = r
+                val ph = phase0 + (angOf(r) - ang0)
+                ringDragging = true
+                dragPhase = ph
+                val slot = ((((angOf(r) + 90f - ph) % 360f) + 360f) % 360f) / ringStep
+                ringHover = ids[slot.roundToInt() % ids.size]
+              }
+              aim(down.position)
               while (true) {
                 val ev = awaitPointerEvent()
                 val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                 if (!ch.pressed) break
-                crossFocus = rel(ch.position); ch.consume()
+                if ((ch.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                aim(ch.position); ch.consume()
               }
-              val f = crossFocus
-              val hit = f?.let { o ->
-                seats.minByOrNull { hypot(o.x - it.second.x, o.y - it.second.y) }
-                  ?.takeIf { hypot(o.x - it.second.x, o.y - it.second.y) < 20f }?.first
+              if (moved) {
+                val tgt = (dragPhase / ringStep).roundToInt() * ringStep
+                ringScope.launch {
+                  snapAnim.snapTo(dragPhase)
+                  ringDragging = false
+                  snapAnim.animateTo(tgt.toFloat(), androidx.compose.animation.core.tween(180))
+                }
+                ringHover = null; ringRel = null
+              } else {
+                val hit = centersRel(rPx, if (ringDragging) dragPhase else snapAnim.value)
+                  .firstOrNull { (_, c) -> (c - rel(down.position)).getDistance() < 30f * density }
+                  ?.first
+                ringHover = null; ringRel = null
+                fire(hit ?: "dismiss")
               }
-              crossFocus = null
-              fire(hit ?: "dismiss")
             }
           }
       ) {
@@ -339,28 +407,17 @@ fun ConversationsScreen(
             modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(top = 10.dp)
           )
         }
-        Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
-          @Composable
-          fun planet(id: String, at: Offset, glyph: String, bg: Color, ring: Color) {
-            val f = crossFocus
-            val d = if (f == null) Float.MAX_VALUE
-                    else hypot(f.x - at.x, f.y - at.y)
-            val hot = f != null && d < 20f
-            // dial's law in flat space: 1.35 at the finger, floor .55 by 56dp out
-            val target1 = if (f == null) 1f else (1.35f - 0.8f * (d / 56f)).coerceIn(0.55f, 1.35f)
-            val scale by animateFloatAsState(target1, animationSpec = androidx.compose.animation.core.tween(140), label = "crossplanet")
-            Box(
-              contentAlignment = Alignment.Center,
-              modifier = Modifier
-                .offset(x = at.x.dp, y = at.y.dp)
-                .graphicsLayer { scaleX = scale; scaleY = scale }
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(bg)
-                .border(2.dp, if (hot) GlassColors.AccentCyan else ring, CircleShape)
-            ) { Text(glyph, style = MaterialTheme.typography.title3) }
+        // the cyan follower, riding the finger over the whole stage (dial swo.21 law)
+        ringRel?.let { r ->
+          Canvas(modifier = Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2f + r.x, size.height / 2f + r.y)
+            drawCircle(color = GlassColors.AccentCyan.copy(alpha = 0.55f), radius = 15f * density,
+              center = c, style = Stroke(width = 2.5f * density))
+            drawCircle(color = GlassColors.AccentCyan.copy(alpha = 0.14f), radius = 15f * density, center = c)
           }
-          // center: chat initial — release here (or off-planet) = done
+        }
+        Box(modifier = Modifier.align(Alignment.Center), contentAlignment = Alignment.Center) {
+          // center: chat initial — tap here (or off-planet) = done
           Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
@@ -372,21 +429,30 @@ fun ConversationsScreen(
             Text(target.title.trim().take(1).uppercase(),
               style = MaterialTheme.typography.title3, color = GlassColors.Ink)
           }
-          seats.forEach { (id, at, glyph) ->
-            val bg = when {
-              id == "call" -> Color(0xFF143024)
-              id == "trash" && confirmDelete -> Color(0xFFD32F2F)
-              id == "trash" -> Color(0xE62A1A24)
-              id == "pin" && isPinned -> Color(0xFF1E2A44)
-              else -> Color(0xE6141A24)
+          val phase = if (ringDragging) dragPhase else snapAnim.value
+          val pointerDeg = ringRel?.let { angOf(it) }
+          centersRel(62.dp.value, phase).forEach { (id, at) ->
+            val hot = id == ringHover
+            val zoom = when {
+              ringRel == null || pointerDeg == null -> if (hot) 1.28f else 1f
+              else -> {
+                var d = Math.abs(angOf(at) - pointerDeg) % 360f
+                if (d > 180f) d = 360f - d
+                (1.35f - 0.8f * d / 180f).coerceIn(0.55f, 1.35f)
+              }
             }
-            val ring = when {
-              id == "call" -> Color(0x6666E0A8)
-              id == "trash" && confirmDelete -> Color(0xFFFF8A80)
-              id == "pin" && isPinned -> GlassColors.AccentCyan
-              else -> Color(0x33FFFFFF)
-            }
-            planet(id, at, glyph, bg, ring)
+            val zoomAnim by animateFloatAsState(zoom, animationSpec = androidx.compose.animation.core.tween(140), label = "ringplanet")
+            val (bg, ring) = ringColors[id]!!
+            Box(
+              contentAlignment = Alignment.Center,
+              modifier = Modifier
+                .offset(x = at.x.dp - 18.dp, y = at.y.dp - 18.dp)
+                .graphicsLayer { scaleX = zoomAnim; scaleY = zoomAnim }
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(bg)
+                .border(if (hot) 2.dp else 1.dp, if (hot) GlassColors.AccentCyan else ring, CircleShape)
+            ) { Text(glyphs[id]!!, style = MaterialTheme.typography.title3, fontSize = 16.sp) }
           }
           Text(
             text = target.title,
